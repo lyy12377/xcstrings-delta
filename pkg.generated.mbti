@@ -9,6 +9,8 @@ import {
 // Values
 pub fn check(String, Options) -> Report raise InputError
 
+pub fn diff(String, String, Options) -> Report raise InputError
+
 pub fn render_json(Report) -> String
 
 pub fn render_text(Report) -> String

@@ -1,0 +1,7 @@
+import {
+  "lyy12377/xcstrings_delta" @delta,
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "-all+js"
