@@ -1,44 +1,80 @@
 # XCStrings Delta
 
-[![CI](https://github.com/lyy12377/xcstrings-delta/actions/workflows/ci.yml/badge.svg)](https://github.com/lyy12377/xcstrings-delta/actions/workflows/ci.yml) · [API 与报告格式](docs/API.md) · [示例](examples/basic/main.mbt) · [回归记录](docs/VALIDATION.md) · [版本说明](CHANGELOG.md) · [MIT](LICENSE)
+[![CI](https://github.com/lyy12377/xcstrings-delta/actions/workflows/ci.yml/badge.svg)](https://github.com/lyy12377/xcstrings-delta/actions/workflows/ci.yml)
+· [API 文档](https://github.com/lyy12377/xcstrings-delta/blob/main/docs/API.md)
+· [使用示例](https://github.com/lyy12377/xcstrings-delta/blob/main/examples/basic/main.mbt)
+· [回归测试](https://github.com/lyy12377/xcstrings-delta/blob/main/docs/VALIDATION.md)
+· [更新日志](https://github.com/lyy12377/xcstrings-delta/blob/main/CHANGELOG.md)
+· [MIT License](https://github.com/lyy12377/xcstrings-delta/blob/main/LICENSE)
 
 A MoonBit library and read-only CLI for detecting new translation gaps and argument mismatches in Xcode string catalogs.
 
-把两份同一用途的 `.xcstrings` 文件交给 `diff`，就能在合并前拦下新增的漏译和参数错误。历史问题仍然可见，维护者可以逐步补齐。要盘点当前版本的全部问题，运行 `check`。
+XCStrings Delta 是一个基于 MoonBit 开发的 Xcode 国际化资源检查工具，提供可独立调用的库接口和只读命令行工具。
 
-**两版都有 3 项错误，为什么要阻断这次提交？** 仓库中的样本展示了只看总数会漏掉的变化。
+项目提供两种检查方式：
 
-| 键 | 发生了什么 | 比较结果 | 阻断 |
-|---|---|---|---|
+- `check`：检查当前 `.xcstrings` 文件中的翻译问题。
+- `diff`：比较同一用途的两个版本的 `.xcstrings` 文件，找出本次修改引入的新问题。
+
+在日常开发和 CI 流程中，可以通过 `diff` 阻止包含新增翻译错误的代码合并，同时保留历史问题的检查结果，方便维护者逐步修复。
+
+## 为什么需要增量检查？
+
+假设修改前后都有 3 项错误，仅比较错误总数，可能会认为这次修改没有引入任何问题。但实际上，旧问题可能已经修复，同时又出现了新的错误。
+
+仓库中的示例展示了这种情况：
+
+| 字符串键 | 具体变化 | 检查结果 | 是否阻断 |
+| --- | --- | --- | --- |
 | `files.count` | 第 1 个参数从 `%lld` 变为 `%@` | introduced | 是 |
-| `new.title` | 新键缺少简中记录 | introduced | 是 |
-| `old.gap` | 两版都缺少简中记录 | existing | 否 |
-| `fixed.title` | 补齐了简中记录 | resolved | 否 |
-| `retired.title` | 整个键已删除，无法再检查 | retired | 否 |
+| `new.title` | 新增字符串缺少简体中文翻译记录 | introduced | 是 |
+| `old.gap` | 两个版本均缺少简体中文翻译记录 | existing | 否 |
+| `fixed.title` | 补齐了简体中文翻译记录 | resolved | 否 |
+| `retired.title` | 字符串键已删除，不再具备检查条件 | retired | 否 |
 
-## 三步上手
+虽然两个版本的错误总数相同，但新版引入了两项错误，因此应当阻止本次合并。
 
-1. 安装 [MoonBit](https://www.moonbitlang.com/download/) 和 [Node.js](https://nodejs.org/) 24，准备 Git。库只依赖 MoonBit 标准库。CLI 用 JS 后端读取本地 UTF-8 文件，可在 Windows 和 Linux 上执行，无需 Xcode。
+## 快速开始
 
-2. 克隆并构建。以下命令均在仓库根目录执行。
+### 1. 环境准备
 
-```sh
+安装以下工具：
+
+- [MoonBit](https://www.moonbitlang.com/download/)
+- [Node.js](https://nodejs.org/) 24
+- Git
+
+项目的核心库仅依赖 MoonBit 标准库。CLI 使用 JavaScript 后端读取本地 UTF-8 文件，可以在 Windows 和 Linux 上运行，无需安装 Xcode。
+
+### 2. 获取源码并构建
+
+```bash
 git clone https://github.com/lyy12377/xcstrings-delta.git
 cd xcstrings-delta
 moon build --target js
 ```
 
-3. 先让新版与自身比较。3 项历史错误仍会列出，阻断数为 0，进程返回 0。
+以下命令均在项目根目录下执行。
 
-```sh
+### 3. 运行示例
+
+先将新版文件与自身进行比较：
+
+```bash
 moon run cmd/main --target js -- diff fixtures/head.xcstrings fixtures/head.xcstrings --locale zh-Hans
 ```
 
-再比较旧版与新版。下面的命令**预期返回 1**，表示检测到新增错误。
+由于没有引入新的错误，已有的 3 项错误仍会出现在报告中，但不会阻断检查，进程退出码为 `0`。
 
-```sh
+接下来，比较旧版和新版文件：
+
+```bash
 moon run cmd/main --target js -- diff fixtures/base.xcstrings fixtures/head.xcstrings --locale zh-Hans
 ```
+
+此时可以检测到新增错误，预期退出码为 `1`。
+
+输出如下：
 
 ```text
 diff  current errors=3  blocking=2
@@ -50,45 +86,99 @@ existing error "zh-Hans" "old.gap" [] missing_locale  No direct localization
 retired error "zh-Hans" "retired.title" [] missing_locale  No direct localization (key removed)
 ```
 
-## CLI
+## 命令行使用方式
+
+### 基本语法
 
 ```text
 check FILE     --locale TAG [--locale TAG ...] [--format text|json]
 diff BASE HEAD --locale TAG [--locale TAG ...] [--format text|json]
 ```
 
-目标语言至少一个，区分大小写、精确匹配、自动去重。不要选择源语言。比较时两份文件须使用相同的源语言。路径包含空格时请加引号。工具只读文件，基线版本由调用方选择。
+参数说明：
 
-```sh
+- `FILE`：需要检查的资源文件。
+- `BASE`：作为比较基准的旧版文件。
+- `HEAD`：需要检查的新版文件。
+- `--locale`：指定目标语言，支持同时检查多种语言。
+- `--format`：指定输出格式，支持 `text` 和 `json`，默认为 `text`。
+
+使用时需要注意：
+
+- 至少指定一种目标语言，语言标识区分大小写，按完整名称匹配，重复项会自动去除。
+- 不要将资源文件的源语言作为目标语言。
+- 使用 `diff` 时，两个文件必须具有相同的源语言。
+- 文件路径包含空格时，需要使用引号。
+
+工具不会修改输入文件，也不会自动选择 Git 基线版本，比较使用的文件由调用方提供。
+
+### 使用示例
+
+查看帮助：
+
+```bash
 node _build/js/debug/build/cmd/main/main.js --help
+```
+
+检查简体中文翻译，并输出 JSON 报告：
+
+```bash
 node _build/js/debug/build/cmd/main/main.js check fixtures/head.xcstrings --locale zh-Hans --format json
+```
+
+同时检查多个目标语言：
+
+```bash
 node _build/js/debug/build/cmd/main/main.js check fixtures/head.xcstrings --locale zh-HK --locale ko
 ```
 
+### 退出码
+
 | 退出码 | 含义 |
-|---|---|
-| 0 | 无阻断。仍可能存在警告、历史错误或跳过项 |
-| 1 | `check` 有当前错误，或 `diff` 有新增错误 |
-| 2 | 用法、读文件、编码、JSON、目录结构或源语言错误 |
+| --- | --- |
+| `0` | 没有需要阻断的错误，但可能仍存在警告、历史错误或跳过的检查项 |
+| `1` | `check` 检测到当前错误，或 `diff` 检测到新增错误 |
+| `2` | 命令用法、文件读取、编码、JSON 格式、资源结构或源语言错误 |
 
-默认输出文本。JSON 模式的标准输出仅含一个报告对象。输入失败时标准输出为空，错误写入标准错误。接入 CI 时直接使用进程退出码，保留 JSON 供排查。需要完整覆盖时，请同时检查 `partial` 和 `skips`。
+JSON 模式下，标准输出只包含一个报告对象。如果输入文件无法处理，标准输出为空，错误信息会写入标准错误。
 
-## 规则与边界
+在 CI 中，可以直接根据进程退出码判断检查是否通过，并保留 JSON 报告用于后续排查。如果需要确认检查覆盖范围，还应关注报告中的 `partial` 和 `skips` 字段。
 
-| 范围 | 0.1.0 行为 |
-|---|---|
-| 目录 | 接受版本 1.0、1.1。排除 `shouldTranslate=false` 和 `extractionState="stale"` |
-| 直接记录 | 每个活跃键每种目标语言最多报一次 `missing_locale`。不推断系统回退 |
-| 分支 | 遍历主串、复数、设备和命名替换，支持嵌套。以目标实际分支为准 |
-| 参数 | 支持 `%@`、`%d`、`%lld`、`%f`、位置编号和 `%%`。少参、多参和类型变化为错误 |
-| 审阅 | 空值或纯空白报 `empty_value`。缺失状态及非 `translated` 状态报 `review_state`。两者均为警告 |
-| 跳过 | 源文案缺失、分支不配对、空值、复杂格式或未知变体会列入 `skips`。不拿键名替代源文案 |
+## 检查规则与支持范围
 
-缺少直接记录未必导致运行时失败。工具不判断翻译语义，不验证全语言复数规则或替换引用关系，不推断重命名，不自动翻译、改写文件或调用 Git。未进行 Xcode 运行时验证。
+当前版本（0.1.0）支持以下检查规则：
 
-## 在 MoonBit 中调用
+| 检查范围 | 具体说明 |
+| --- | --- |
+| 文件格式 | 支持 String Catalog 1.0 和 1.1 版本，排除 `shouldTranslate=false` 和 `extractionState="stale"` 的条目 |
+| 翻译记录 | 对于每个有效字符串键，每种目标语言最多报告一次 `missing_locale`，不推断系统的语言回退行为 |
+| 语言变体 | 支持主字符串、复数、设备类型和命名替换等分支，包括嵌套结构。检查以目标语言中实际存在的分支为准 |
+| 格式化参数 | 支持 `%@`、`%d`、`%lld`、`%f`、位置编号及 `%%`，将参数缺失、多余或类型不一致视为错误 |
+| 翻译状态 | 空值或纯空白内容报告为 `empty_value`；缺少翻译状态或状态不是 `translated` 时报告为 `review_state`。两者均为警告 |
+| 跳过的检查项 | 源文案缺失、分支无法匹配、空值、复杂格式或未知变体会记录在 `skips` 中，不使用字符串键名代替源文案 |
 
-运行 `moon run examples/basic` 查看独立示例。把根包导入为 `@delta` 后，可以直接使用内存中的文本。
+### 已知限制
+
+XCStrings Delta 主要针对国际化资源的静态结构和格式进行检查，目前存在以下限制：
+
+- 缺少直接翻译记录不一定意味着应用运行时会出现错误。
+- 不判断翻译内容在语义上是否准确。
+- 不验证所有语言的复数规则及替换引用关系。
+- 不自动推断字符串键的重命名关系。
+- 不提供自动翻译、文件修改或 Git 操作功能。
+- 暂未进行 Xcode 运行时验证。
+
+## 在 MoonBit 项目中使用
+
+除了 CLI，也可以直接在其他 MoonBit 项目中调用核心库。
+
+运行以下命令查看独立示例：
+
+```bash
+moon run examples/basic
+```
+
+将项目根包导入为 `@delta` 后，可以直接传入内存中的资源文件文本，无需依赖文件系统。
 
 ```moonbit
 fn gate(base : String, head : String) -> Bool raise @delta.InputError {
@@ -98,11 +188,15 @@ fn gate(base : String, head : String) -> Bool raise @delta.InputError {
 }
 ```
 
-[API 文档](docs/API.md) 提供外部模块接入、错误处理和 JSON 字段说明。示例和 CLI 都只调用公开根包。
+更多关于外部模块接入、错误处理及 JSON 报告字段的说明，请参考 [API 文档](https://github.com/lyy12377/xcstrings-delta/blob/main/docs/API.md)。
 
-## 开发与验证
+项目中的 CLI 和运行示例均通过公开的根包接口实现。
 
-```sh
+## 开发与测试
+
+运行以下命令进行代码检查、构建及测试：
+
+```bash
 moon check --deny-warn
 moon build
 moon test
@@ -113,10 +207,40 @@ node scripts/smoke.mjs
 moon run examples/basic
 ```
 
-[GitHub Actions](.github/workflows/ci.yml) 在 Ubuntu 和 Windows 上运行离线样本、两个后端的测试及示例，并检查格式、公开接口和打包清单。可选的 `node scripts/regression.mjs` 会联网下载固定版本的公开文件，核对结果后清理临时副本。详见[复现说明](docs/VALIDATION.md)。
+项目通过 [GitHub Actions](https://github.com/lyy12377/xcstrings-delta/blob/main/.github/workflows/ci.yml) 在 Ubuntu 和 Windows 环境中执行自动化检查，包括：
+
+- 离线样本检查；
+- 两种后端的构建与测试；
+- 独立运行示例；
+- 代码格式、公开接口及打包清单检查。
+
+如需使用真实开源项目中的国际化资源进行回归测试，可以额外运行：
+
+```bash
+node scripts/regression.mjs
+```
+
+该脚本会联网下载指定版本的公开资源文件，核对检查结果，并在测试结束后清理临时文件。
+
+具体测试方法和复现步骤见 [回归测试文档](https://github.com/lyy12377/xcstrings-delta/blob/main/docs/VALIDATION.md)。
 
 ## 来源与贡献
 
-工程按项目设计独立实现，核心逻辑、参数扫描和 CLI 控制流程使用 MoonBit。Node 适配仅限系统交互，测试脚本负责调用和断言。原始离线样本由项目提供，开发中使用了 Codex 辅助编写实现、测试和文档。欢迎通过最小化样本提交问题，避免附带未公开的完整翻译文件。
+本项目采用独立设计与实现的方式开发。核心检查逻辑、格式化参数解析以及 CLI 控制流程均使用 MoonBit 实现，Node.js 适配层仅负责系统交互，测试脚本负责执行命令和验证结果。
 
-项目采用 [MIT 许可证](LICENSE)。[MoonBit 标准库](https://github.com/moonbitlang/core) 采用 Apache-2.0。格式设计参考 Apple 的[字符串目录说明](https://developer.apple.com/documentation/xcode/localizing-and-varying-text-with-a-string-catalog)与[格式说明符文档](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Strings/Articles/formatSpecifiers.html)。CotEditor、Pearcleaner 仅用于外部回归，仓库只保留版本链接和预期计数。
+仓库中的原始离线测试样本由本项目提供。
+
+欢迎提交 Issue，反馈实际使用中遇到的问题。建议提供能够复现问题的最小样本，避免上传未公开的完整翻译资源文件。
+
+## 参考资料与许可证
+
+项目实现过程中参考了以下技术文档：
+
+- [Apple：Xcode String Catalog](https://developer.apple.com/documentation/xcode/localizing-and-varying-text-with-a-string-catalog)
+- [Apple：String Format Specifiers](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Strings/Articles/formatSpecifiers.html)
+
+CotEditor 和 Pearcleaner 的公开资源文件仅用于外部回归测试，仓库中只保留对应版本链接和预期检查结果。
+
+本项目采用 [MIT License](https://github.com/lyy12377/xcstrings-delta/blob/main/LICENSE)。
+
+项目依赖的 [MoonBit 标准库](https://github.com/moonbitlang/core) 采用 Apache-2.0 许可证。
