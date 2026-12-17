@@ -1,0 +1,202 @@
+{
+  "description": "Compare this subset of fields. Counts are for errors only. No warnings or skipped checks are expected in these four cases.",
+  "cases": [
+    {
+      "mode": "check",
+      "files": [
+        "base.xcstrings"
+      ],
+      "locales": [
+        "zh-Hans"
+      ],
+      "partial": false,
+      "exitCode": 1,
+      "currentErrors": 3,
+      "blockingErrors": 3,
+      "issues": [
+        {
+          "status": "current",
+          "severity": "error",
+          "key": "fixed.title",
+          "locale": "zh-Hans",
+          "path": [],
+          "rule": "missing_locale",
+          "argIndex": null
+        },
+        {
+          "status": "current",
+          "severity": "error",
+          "key": "old.gap",
+          "locale": "zh-Hans",
+          "path": [],
+          "rule": "missing_locale",
+          "argIndex": null
+        },
+        {
+          "status": "current",
+          "severity": "error",
+          "key": "retired.title",
+          "locale": "zh-Hans",
+          "path": [],
+          "rule": "missing_locale",
+          "argIndex": null
+        }
+      ]
+    },
+    {
+      "mode": "check",
+      "files": [
+        "head.xcstrings"
+      ],
+      "locales": [
+        "zh-Hans"
+      ],
+      "partial": false,
+      "exitCode": 1,
+      "currentErrors": 3,
+      "blockingErrors": 3,
+      "issues": [
+        {
+          "status": "current",
+          "severity": "error",
+          "key": "files.count",
+          "locale": "zh-Hans",
+          "path": [],
+          "rule": "argument_type",
+          "argIndex": 1
+        },
+        {
+          "status": "current",
+          "severity": "error",
+          "key": "new.title",
+          "locale": "zh-Hans",
+          "path": [],
+          "rule": "missing_locale",
+          "argIndex": null
+        },
+        {
+          "status": "current",
+          "severity": "error",
+          "key": "old.gap",
+          "locale": "zh-Hans",
+          "path": [],
+          "rule": "missing_locale",
+          "argIndex": null
+        }
+      ]
+    },
+    {
+      "mode": "diff",
+      "files": [
+        "base.xcstrings",
+        "head.xcstrings"
+      ],
+      "locales": [
+        "zh-Hans"
+      ],
+      "partial": false,
+      "exitCode": 1,
+      "currentErrors": 3,
+      "blockingErrors": 2,
+      "issues": [
+        {
+          "status": "introduced",
+          "severity": "error",
+          "key": "files.count",
+          "locale": "zh-Hans",
+          "path": [],
+          "rule": "argument_type",
+          "argIndex": 1
+        },
+        {
+          "status": "resolved",
+          "severity": "error",
+          "key": "fixed.title",
+          "locale": "zh-Hans",
+          "path": [],
+          "rule": "missing_locale",
+          "argIndex": null
+        },
+        {
+          "status": "introduced",
+          "severity": "error",
+          "key": "new.title",
+          "locale": "zh-Hans",
+          "path": [],
+          "rule": "missing_locale",
+          "argIndex": null
+        },
+        {
+          "status": "existing",
+          "severity": "error",
+          "key": "old.gap",
+          "locale": "zh-Hans",
+          "path": [],
+          "rule": "missing_locale",
+          "argIndex": null
+        },
+        {
+          "status": "retired",
+          "severity": "error",
+          "key": "retired.title",
+          "locale": "zh-Hans",
+          "path": [],
+          "rule": "missing_locale",
+          "argIndex": null
+        }
+      ]
+    },
+    {
+      "mode": "diff",
+      "files": [
+        "head.xcstrings",
+        "head.xcstrings"
+      ],
+      "locales": [
+        "zh-Hans"
+      ],
+      "partial": false,
+      "exitCode": 0,
+      "currentErrors": 3,
+      "blockingErrors": 0,
+      "issues": [
+        {
+          "status": "existing",
+          "severity": "error",
+          "key": "files.count",
+          "locale": "zh-Hans",
+          "path": [],
+          "rule": "argument_type",
+          "argIndex": 1
+        },
+        {
+          "status": "existing",
+          "severity": "error",
+          "key": "new.title",
+          "locale": "zh-Hans",
+          "path": [],
+          "rule": "missing_locale",
+          "argIndex": null
+        },
+        {
+          "status": "existing",
+          "severity": "error",
+          "key": "old.gap",
+          "locale": "zh-Hans",
+          "path": [],
+          "rule": "missing_locale",
+          "argIndex": null
+        }
+      ]
+    }
+  ],
+  "invalidInput": {
+    "mode": "diff",
+    "files": [
+      "base.xcstrings",
+      "head.xcstrings"
+    ],
+    "locales": [],
+    "exitCode": 2
+  }
+}
