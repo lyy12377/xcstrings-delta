@@ -46,10 +46,7 @@ fn quote(s : String) -> String {
 ///|
 fn parse_catalog(text : String, side : String) -> Catalog raise InputError {
   let data = @json.parse(text, reject_duplicate_keys=true) catch {
-    _ =>
-      raise Invalid(
-        "\{side} $: invalid JSON, excessive nesting or duplicate key",
-      )
+    _ => raise Invalid("\{side} $: invalid JSON or duplicate key")
   }
   let root = object(Some(data), "\{side} $")
   let version = field(root.get("version"), "\{side} $.version")
