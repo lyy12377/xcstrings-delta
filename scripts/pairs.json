@@ -1,0 +1,89 @@
+{
+  "rule": "missing_locale",
+  "scope": "Only direct locale presence for active keys. No fallback. Other rules and overall exit codes are not asserted. Links point to fixed public revisions.",
+  "pairs": [
+    {
+      "name": "Pearcleaner0",
+      "base": "https://raw.githubusercontent.com/alienator88/Pearcleaner/c52695d90c43f60abd5cd10c363f2e122c65f191/Pearcleaner/Resources/Localizable.xcstrings",
+      "head": "https://raw.githubusercontent.com/alienator88/Pearcleaner/a2854cba6c366404a565d93eb7767fdc3a88e804/Pearcleaner/Resources/Localizable.xcstrings",
+      "tests": [
+        {
+          "locale": "zh-Hans",
+          "expected": {
+            "base": 0,
+            "head": 4,
+            "introduced": 4,
+            "existing": 0,
+            "resolved": 0,
+            "retired": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "CotEditor2",
+      "base": "https://raw.githubusercontent.com/coteditor/CotEditor/9e153469d18d732a4c36e2a67b4a803608197015/CotEditor/Localizables/Document%20Window/Document.xcstrings",
+      "head": "https://raw.githubusercontent.com/coteditor/CotEditor/7eb6318560dc11c4b3bca380338fd750fdc57187/CotEditor/Localizables/Document%20Window/Document.xcstrings",
+      "tests": [
+        {
+          "locale": "zh-HK",
+          "expected": {
+            "base": 12,
+            "head": 0,
+            "introduced": 0,
+            "existing": 0,
+            "resolved": 12,
+            "retired": 0
+          }
+        },
+        {
+          "locale": "ko",
+          "expected": {
+            "base": 12,
+            "head": 12,
+            "introduced": 0,
+            "existing": 12,
+            "resolved": 0,
+            "retired": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "CotEditor3",
+      "base": "https://raw.githubusercontent.com/coteditor/CotEditor/488ed9cb5c676785417ec9014c4a4a3c0bc5d1d8/CotEditor/Localizables/Application/Localizable.xcstrings",
+      "head": "https://raw.githubusercontent.com/coteditor/CotEditor/3896150bca73edfc127f285b92718dab8560e1d8/CotEditor/Localizables/Application/Localizable.xcstrings",
+      "tests": [
+        {
+          "locale": "zh-Hans",
+          "expected": {
+            "base": 1,
+            "head": 0,
+            "introduced": 0,
+            "existing": 0,
+            "resolved": 1,
+            "retired": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "CotEditor5",
+      "base": "https://raw.githubusercontent.com/coteditor/CotEditor/69d291aa76ef221a3961ed82bf5b06a0462d8b58/CotEditor/Localizables/Settings/SyntaxEditor.xcstrings",
+      "head": "https://raw.githubusercontent.com/coteditor/CotEditor/7eb6318560dc11c4b3bca380338fd750fdc57187/CotEditor/Localizables/Settings/SyntaxEditor.xcstrings",
+      "tests": [
+        {
+          "locale": "zh-HK",
+          "expected": {
+            "base": 0,
+            "head": 0,
+            "introduced": 0,
+            "existing": 0,
+            "resolved": 0,
+            "retired": 0
+          }
+        }
+      ]
+    }
+  ]
+}
