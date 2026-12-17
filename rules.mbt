@@ -71,7 +71,7 @@ fn inspect_leaf(
       actual=leaf.state,
     )
   }
-  if leaf.value.is_blank() {
+  if leaf.value.iter().all(Char::is_whitespace) {
     scan.emit(loc, "empty_value", "Blank translation", warning=true)
     scan.skip(loc, "blank target")
     return
@@ -84,7 +84,7 @@ fn inspect_leaf(
     scan.skip(loc, "no matching source branch")
     return
   }
-  if original.value.is_blank() {
+  if original.value.iter().all(Char::is_whitespace) {
     scan.skip(loc, "blank source")
     return
   }

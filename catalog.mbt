@@ -57,8 +57,8 @@ fn parse_catalog(text : String, side : String) -> Catalog raise InputError {
     raise Invalid("\{side} $.version: expected 1.0 or 1.1")
   }
   let source = field(root.get("sourceLanguage"), "\{side} $.sourceLanguage")
-  guard !source.is_blank() else {
-    raise Invalid("\{side} $.sourceLanguage: blank tag")
+  guard !source.is_empty() && !source.iter().any(Char::is_whitespace) else {
+    raise Invalid("\{side} $.sourceLanguage: invalid tag")
   }
   let strings = object(root.get("strings"), "\{side} $.strings")
   let entries = Map([])
@@ -104,7 +104,7 @@ fn normalize(
     raise Invalid("options.locales: supply --locale TAG")
   }
   for tag in options.locales {
-    guard !tag.is_blank() && tag.trim().to_owned() == tag else {
+    guard !tag.is_empty() && !tag.iter().any(Char::is_whitespace) else {
       raise Invalid("options.locales: invalid tag")
     }
     guard tag != source else {
