@@ -7,11 +7,23 @@ pub impl ToJson for Issue with fn to_json(self) -> Json {
     "key": @json.to_json(self.key),
     "locale": @json.to_json(self.locale),
     "path": @json.to_json(self.path),
-    "argIndex": @json.to_json(self.arg_index),
+    "argIndex": match self.arg_index {
+      Some(v) => @json.to_json(v)
+      None => @json.null
+    },
     "message": @json.to_json(self.message),
-    "expected": @json.to_json(self.expected),
-    "actual": @json.to_json(self.actual),
-    "reason": @json.to_json(self.reason),
+    "expected": match self.expected {
+      Some(v) => @json.to_json(v)
+      None => @json.null
+    },
+    "actual": match self.actual {
+      Some(v) => @json.to_json(v)
+      None => @json.null
+    },
+    "reason": match self.reason {
+      Some(v) => @json.to_json(v)
+      None => @json.null
+    },
   }
 }
 

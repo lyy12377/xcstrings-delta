@@ -113,6 +113,6 @@ fn normalize(
     unique[tag] = true
   }
   let tags = unique.keys().to_array()
-  tags.sort()
+  tags.sort_by(String::lexical_compare)
   tags
 }
