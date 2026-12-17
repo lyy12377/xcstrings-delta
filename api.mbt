@@ -3,7 +3,7 @@
 pub fn check(text : String, options : Options) -> Report raise InputError {
   let catalog = parse_catalog(text, "head")
   let tags = normalize(options, catalog.source)
-  finish("check", catalog.source, tags, analyze(catalog, tags))
+  finish("check", catalog.source, tags, analyze(catalog, tags, "head"))
 }
 
 ///|
@@ -19,7 +19,7 @@ pub fn diff(
     raise Invalid("head $.sourceLanguage: must match base $.sourceLanguage")
   }
   let tags = normalize(options, head.source)
-  let before = analyze(base, tags)
-  let after = analyze(head, tags)
+  let before = analyze(base, tags, "base")
+  let after = analyze(head, tags, "head")
   finish("diff", head.source, tags, compare_scans(before, after, head))
 }

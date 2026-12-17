@@ -1,7 +1,7 @@
 ///|
 priv struct Entry {
   excluded : String?
-  records : Map[String, Json]
+  records : Map[String, Tree]
 }
 
 ///|
@@ -82,12 +82,12 @@ fn parse_catalog(text : String, side : String) -> Catalog raise InputError {
     } else {
       None
     }
-    let records = optional_object(
-      row.get("localizations"),
-      "\{at}.localizations",
-    )
-    for locale, record in records {
-      ignore(object(Some(record), "\{at}.localizations[\{quote(locale)}]"))
+    let raw = optional_object(row.get("localizations"), "\{at}.localizations")
+    let records = Map([])
+    for locale, record in raw {
+      let tree = Tree::{ leaves: Map([]), gaps: [], }
+      walk(tree, record, [], "\{at}.localizations[\{quote(locale)}]")
+      records[locale] = tree
     }
     entries[key] = Entry::{ excluded, records, }
   }

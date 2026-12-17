@@ -34,6 +34,9 @@ fn retirement(i : Issue, head : Catalog) -> String? {
   if !entry.records.contains(i.locale) {
     return Some("locale removed")
   }
+  if !entry.records[i.locale].leaves.contains(i.path) {
+    return Some("branch removed")
+  }
   None
 }
 

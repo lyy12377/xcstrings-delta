@@ -1,0 +1,13 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "lyy12377/xcstrings_delta/internal/format"
+
+// Values
+pub fn scan(String) -> Result[Map[Int32, String], String]
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
