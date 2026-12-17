@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process'
 const cli = process.env.DELTA_CLI || '_build/js/debug/build/cmd/main/main.js'
 function run(args, code) {
   const p = spawnSync(process.execPath, [cli, ...args], {encoding:'utf8'})
+  if (p.error) throw p.error
   assert.equal(p.status, code, args.join(' ') + '\n' + p.stderr + '\n' + p.stdout)
   if (code === 2) {
     assert.equal(p.stdout, '')

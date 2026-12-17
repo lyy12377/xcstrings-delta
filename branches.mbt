@@ -54,7 +54,7 @@ fn walk(
       ignore(field(Some(spec), "\{location}.formatSpecifier"))
     }
     if details.get("argNum") is Some(arg) {
-      guard arg is Number(n) && n.is_finite() && n.trunc() == n else {
+      guard arg is Number(n, ..) && n.is_finite() && n.trunc() == n else {
         raise Invalid("\{location}.argNum: expected integer")
       }
     }

@@ -2,9 +2,11 @@
 priv struct Scan {
   issues : Array[Issue]
   skips : Array[Skip]
+  comparable : Map[Location, Bool]
 }
 
 ///|
+#derive(Hash, Eq)
 priv struct Location {
   side : String
   key : String
@@ -86,11 +88,12 @@ fn inspect_leaf(
     scan.skip(loc, "blank source")
     return
   }
+  compare_args(scan, loc, original.value, leaf.value)
 }
 
 ///|
 fn analyze(catalog : Catalog, tags : Array[String], side : String) -> Scan {
-  let scan = Scan::{ issues: [], skips: [], }
+  let scan = Scan::{ issues: [], skips: [], comparable: Map([]), }
   for key, entry in catalog.entries {
     if entry.excluded is Some(_) {
       continue

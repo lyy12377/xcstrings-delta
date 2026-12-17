@@ -21,7 +21,7 @@ fn Issue::identity(i : Issue) -> Identity {
 }
 
 ///|
-fn retirement(i : Issue, head : Catalog) -> String? {
+fn retirement(i : Issue, head : Catalog, after : Scan) -> String? {
   guard head.entries.get(i.key) is Some(entry) else {
     return Some("key removed")
   }
@@ -36,6 +36,15 @@ fn retirement(i : Issue, head : Catalog) -> String? {
   }
   if !entry.records[i.locale].leaves.contains(i.path) {
     return Some("branch removed")
+  }
+  if i.arg_index is Some(_) &&
+    !after.comparable.contains({
+      side: "head",
+      key: i.key,
+      locale: i.locale,
+      path: i.path,
+    }) {
+    return Some("argument check unavailable")
   }
   None
 }
@@ -56,9 +65,9 @@ fn compare_scans(before : Scan, after : Scan, head : Catalog) -> Scan {
     issues.push(Issue::{ ..i, status, })
   }
   for _, i in remaining {
-    let reason = retirement(i, head)
+    let reason = retirement(i, head, after)
     let status = if reason is None { "resolved" } else { "retired" }
     issues.push(Issue::{ ..i, status, reason, })
   }
-  { issues, skips: before.skips + after.skips, }
+  { issues, skips: before.skips + after.skips, comparable: after.comparable, }
 }
