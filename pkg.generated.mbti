@@ -1,0 +1,85 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "lyy12377/xcstrings_delta"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn check(String, Options) -> Report raise InputError
+
+pub fn render_json(Report) -> String
+
+pub fn render_text(Report) -> String
+
+// Errors
+#derive(@debug.Debug)
+pub(all) suberror InputError {
+  Invalid(String)
+}
+
+// Types and methods
+pub struct Counts {
+  current_errors : Int32
+  blocking_errors : Int32
+  current : Int32
+  introduced : Int32
+  existing : Int32
+  resolved : Int32
+  retired : Int32
+}
+pub impl @json.ToJson for Counts
+
+pub struct Issue {
+  status : String
+  severity : String
+  rule : String
+  key : String
+  locale : String
+  path : Array[(String, String)]
+  arg_index : Int32?
+  message : String
+  expected : String?
+  actual : String?
+  reason : String?
+}
+pub impl @json.ToJson for Issue
+
+pub(all) struct Options {
+  locales : Array[String]
+}
+
+pub struct Report {
+  schema_version : Int32
+  mode : String
+  source_language : String
+  locales : Array[String]
+  partial : Bool
+  summary : Summary
+  issues : Array[Issue]
+  skips : Array[Skip]
+}
+pub fn Report::blocks(Self) -> Bool
+pub impl @json.ToJson for Report
+
+#derive(@json.ToJson)
+pub struct Skip {
+  side : String
+  key : String
+  locale : String
+  path : Array[(String, String)]
+  reason : String
+}
+
+pub struct Summary {
+  current_errors : Int32
+  blocking_errors : Int32
+  statuses : Counts
+  by_locale : Map[String, Counts]
+}
+pub impl @json.ToJson for Summary
+
+// Type aliases
+
+// Traits
