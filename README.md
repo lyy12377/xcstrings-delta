@@ -1,6 +1,6 @@
 # XCStrings Delta
 
-[![CI](https://github.com/lyy12377/xcstrings-delta/actions/workflows/ci.yml/badge.svg)](https://github.com/lyy12377/xcstrings-delta/actions/workflows/ci.yml) · [API 与报告格式](docs/API.md) · [示例](examples/basic/main.mbt) · [回归记录](docs/VALIDATION.md) · [MIT](LICENSE)
+[![CI](https://github.com/lyy12377/xcstrings-delta/actions/workflows/ci.yml/badge.svg)](https://github.com/lyy12377/xcstrings-delta/actions/workflows/ci.yml) · [API 与报告格式](docs/API.md) · [示例](examples/basic/main.mbt) · [回归记录](docs/VALIDATION.md) · [版本说明](CHANGELOG.md) · [MIT](LICENSE)
 
 A MoonBit library and read-only CLI for detecting new translation gaps and argument mismatches in Xcode string catalogs.
 

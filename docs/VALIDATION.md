@@ -24,7 +24,10 @@ node scripts/smoke.mjs
 moon info
 git diff --exit-code
 moon package --list
+python scripts/consumer.py
 ```
+
+最后一步需要 Python 3.9 或更高版本，仅使用标准库。脚本从实际发布压缩包建立临时工作区，创建独立的消费模块，在默认和 JS 后端调用公开 API。它不会登录或上传模块。
 
 两个后端分别运行同一套 20 项测试。公开接口测试覆盖解析、分支配对、参数身份、Unicode 空白、真实换行和表情、状态迁移、格式及顺序。白盒测试检查排除原因和删除反例。CLI 进程测试直接读取原始预期子集，检查结构、字节稳定性、错误流、退出码、中文路径、空格、UTF-8 BOM、非法编码、深度限制和各类参数错误。
 
