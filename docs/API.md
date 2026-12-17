@@ -1,0 +1,136 @@
+# 公共 API 与 JSON v1
+
+[返回 README](../README.md) · [编译器生成的接口](../pkg.generated.mbti) · [可执行示例](../examples/basic/main.mbt)
+
+## 在外部项目使用
+
+0.1.0 的模块名为 `lyy12377/xcstrings_delta`。本地验证不依赖注册表。先准备一个空目录，将仓库克隆到其中，再建立同级的 `consumer/`。目录结构如下。
+
+```text
+demo/
+  xcstrings-delta/
+  consumer/
+    moon.mod
+    moon.pkg
+    main.mbt
+```
+
+在 `consumer/moon.mod` 声明依赖。
+
+```text
+name = "demo/consumer"
+version = "0.1.0"
+import {
+  "lyy12377/xcstrings_delta@0.1.0",
+}
+```
+
+在 `consumer/moon.pkg` 选择根包和别名。
+
+```text
+import {
+  "lyy12377/xcstrings_delta" @delta,
+}
+pkgtype(kind: "executable")
+```
+
+将 [main.mbt](../examples/basic/main.mbt) 复制到 `consumer/`，在 `demo/` 执行下面的命令。若使用解压后的模块包，将其根目录命名为 `xcstrings-delta` 即可。
+
+```sh
+moon work init xcstrings-delta consumer
+cd consumer
+moon run .
+moon run . --target js
+```
+
+示例应依次打印阻断数 0 和 1。正式版本发布后，在工作区以外的新模块中可使用 `moon add lyy12377/xcstrings_delta@0.1.0` 安装，包导入方式相同。
+
+## 调用约定
+
+| 接口 | 行为 |
+|---|---|
+| `check(text, options)` | 解析一份目录，返回 `Report`。每条问题状态为 `current` |
+| `diff(base_text, head_text, options)` | 独立检查两份目录后按身份比较，返回 `Report` |
+| `report.blocks()` | 若 `summary.blocking_errors > 0` 则返回 `true` |
+| `render_text(report)` | 返回适合 CI 日志的多行字符串 |
+| `render_json(report)` | 返回一个紧凑 JSON 对象的字符串，不带换行 |
+
+库无文件访问和控制台输出。传入完整 JSON 文本和 `Options::{ locales: ["fr", "ko"] }`。语言标记不可为空、包含空白或等于源语言。精确匹配，不做 BCP 47 规范化。两份目录允许版本不同，源语言必须相同。调用方应只读使用报告中的集合，以免汇总和数组不再一致。
+
+两个检查函数都可能抛出 `InputError`。调用方可以捕获唯一的 `Invalid(String)` 分支。错误文本标明 `base`、`head` 或选项及出错位置。单文件使用 `head`。非法 JSON、重复字段、版本不支持、已知字段类型不符、缺少必需字段或分支超过 32 层都会中止检查。
+
+```moonbit
+fn review(text : String) -> Unit {
+  try {
+    let report = @delta.check(text, { locales: ["ko"] })
+    for issue in report.issues {
+      if issue.rule == "missing_locale" {
+        println(issue.key)
+      }
+    }
+  } catch {
+    @delta.Invalid(message) => println(message)
+  }
+}
+```
+
+## 判断和比较
+
+一次比较只处理同一逻辑目录。键、语言、分支片段序列、规则名和参数号共同标识问题。文件名、文案内容和类型详情不进入身份。例如第 1 位参数期望 `lld`，实际值从 `@` 变成 `f`，仍属 `existing`，报告显示新类型。
+
+| 状态 | 判断 | 输出详情取自 |
+|---|---|---|
+| introduced | 只有新版本检出 | 新版 |
+| existing | 两版都有同身份的问题 | 新版 |
+| resolved | 新版仍可执行相应检查，该问题已消失 | 旧版 |
+| retired | 键移除或排除、语言或分支移除、参数不再可检查 | 旧版，附退出原因 |
+
+规则分别判断。新增一个空白翻译可以解决直接缺项，同时新增空值警告。旧的参数错误若因译文变空而无法重查，则退出比较。源文案必须是当版同路径的显式值。仅检查目标实际存在的叶子，不要求语言间复数类别一致。
+
+参数从 1 开始自动编号，或在同一字符串中统一使用显式编号。位置是无前导零的正整数，上限 2147483647。源和目标可独立选用编号方式。相同位置可以同型复用。比如 `User %@, %lld files` 可以译为 `%2$lld 个文件，来自 %1$@`。类型按 `@`、`d`、`lld`、`f` 严格区分。精度、宽度、裸百分号、命名替换调用、混合编号、编号溢出及冲突会跳过整对叶子，防止部分扫描产生误报。命名替换中的独立子分支仍会遍历。
+
+## 报告结构
+
+MoonBit 字段采用下划线命名，JSON 使用下表的字段名。
+
+| 字段 | 内容 |
+|---|---|
+| `schemaVersion` | 整数 1 |
+| `mode`, `sourceLanguage`, `locales` | check 或 diff、源语言、按字典序排列的唯一目标语言数组 |
+| `partial` | 任一侧有跳过项即为 true。与是否阻断相互独立 |
+| `summary.currentErrors` | 单文件为当前错误数，比较时为新增和延续的错误数之和 |
+| `summary.blockingErrors` | 单文件为当前错误数，比较时仅计新增错误 |
+| `summary.statuses`, `summary.byLocale[tag]` | 全局及各目标语言的 Counts。含两个错误数和五个状态计数，状态计数包含警告 |
+| `issues` | 按语言、键、路径、规则、参数号、状态排序的问题数组 |
+| `skips` | 含 side、key、locale、path、reason。按语言、键、路径、侧别、原因排序 |
+
+一条问题的实际格式如下。应使用结构字段处理结果，提示文案可能调整。
+
+```json
+{
+  "status": "introduced",
+  "severity": "error",
+  "rule": "argument_type",
+  "key": "files.count",
+  "locale": "zh-Hans",
+  "path": [],
+  "argIndex": 1,
+  "message": "Expected %lld, found %@",
+  "expected": "lld",
+  "actual": "@",
+  "reason": null
+}
+```
+
+`path` 由外到内排列，例如 `[["substitution","files"],["plural","other"],["device","iphone"]]`。主串用空数组。未知变体的跳过路径使用 `["variation",名称]`。键名与片段分开保存，点号、斜线和换行等不会产生身份冲突。没有参数时 `argIndex` 为 null。没有对应详情时 `expected`、`actual`、`reason` 为 null。状态警告的 `actual` 保留原始状态，缺失状态为 null。
+
+| 规则 | 严重性 | 触发条件 |
+|---|---|---|
+| missing_locale | error | 没有目标语言的直接记录 |
+| argument_missing | error | 参数只在源文案中出现 |
+| argument_extra | error | 参数只在目标文案中出现 |
+| argument_type | error | 同号参数类型不一致 |
+| empty_value | warning | 目标为空或纯空白 |
+| review_state | warning | 目标状态缺失或不为 translated |
+
+报告不写入文件路径和译文正文。键名可能就是原文，公开日志前仍应检查数据是否适合披露。
