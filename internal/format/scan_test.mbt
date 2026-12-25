@@ -13,8 +13,8 @@ test "numbering, literal percent and unicode" {
 test "discard incomplete scans" {
   for
     bad in [
-      "%@ %1$d", "%1$d %1$@", "%.2f", "%*d", "%#@name@", "%", "%s", "%0$d", "%01$d",
-      "%2147483648$@", "%9999999999999999999$d", "%1$", "%d %@ %x",
+      "%@ %1$d", "%1$d %1$@", "%.2Q", "%*3d", "%#@name@", "%", "%Ls", "%0$d", "%01$d",
+      "%2147483648$@", "%9999999999999999999$d", "%1$", "%d %@ %Q",
     ] {
     assert_true(@format.scan(bad) is Err(_))
   }

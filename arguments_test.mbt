@@ -31,7 +31,7 @@ test "identity ignores values but retirement depends on coverage" {
   assert_eq(r.issues[0].status, "existing")
   for
     now in [
-      pair("%lld", "%.2f"),
+      pair("%lld", "%.2Q"),
       pair("%lld", " "),
       pair("", "%@"),
       pair("%#@n@", "%@"),

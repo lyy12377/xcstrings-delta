@@ -127,7 +127,7 @@ test "untranslated, unknown and absent states are warnings" {
 
 ///|
 test "only a skipped baseline still marks a diff partial" {
-  let r = @xcstrings_delta.diff(pair("%d", "%.2f"), pair("%d", "%d"), {
+  let r = @xcstrings_delta.diff(pair("%d", "%.2Q"), pair("%d", "%d"), {
     locales: ["fr"],
   })
   assert_true(r.partial)

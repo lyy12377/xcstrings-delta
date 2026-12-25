@@ -171,6 +171,21 @@ try {
   git('update-index','--add','--cacheinfo','160000,'+base+',module.xcstrings')
   assert.match(run(staged,2),/file type/)
   git('update-index','--force-remove','module.xcstrings')
+  // Same identity, three independent transitions in real blobs.
+  for (const [name,value] of [['price','%.2f'],['history','%@'],['repair','%@']])
+    put(name+'.xcstrings',catalog(value,name,'%.2f'))
+  const prices = commit('precision baseline')
+  for (const [name,value] of [['price','%@'],['history','still %@'],['repair','%.3f']])
+    put(name+'.xcstrings',catalog(value,name,'%.2f'))
+  commit('precision changes')
+  const joint=run(['diff','--base',prices],1).p
+  assert.equal(joint.partial,false)
+  assert.equal(joint.summary.blockingErrors,1)
+  assert.deepEqual(joint.catalogs.map(c=>[c.headPath,c.report.issues.map(i=>[i.status,i.rule,i.argIndex])]),[
+    ['history.xcstrings',[['existing','argument_type',1]]],
+    ['price.xcstrings',[['introduced','argument_type',1]]],
+    ['repair.xcstrings',[['resolved','argument_type',1]]]
+  ])
   git('switch','-qc','other',base)
   put(file,catalog('branch %lld'))
   const other=commit('diverge')
@@ -183,7 +198,7 @@ try {
   assert.equal(conflict.status,1)
   assert.ok(git('ls-files','-u').includes(file))
   assert.match(run(staged,2),/Unmerged/) // G18
-  console.log('PASS G01–G26, symlink and gitlink ('+calls+' CLI runs)')
+  console.log('PASS G01–G26, symlink, gitlink and Parser V2 ('+calls+' CLI runs)')
 } finally {
   rmSync(dir,{recursive:true,force:true,maxRetries:3})
 }
