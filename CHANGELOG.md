@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.2.0
+
+- Compare committed Git snapshots, a merge base or the staged index, including the first commit. Scan a directory with `check --project`. See [project reports](docs/GIT.md).
+- Parse static and dynamic width and precision, positional fields and documented type families. Previously skipped formats may now report errors or resolve existing findings. Named references and catalog substitution arguments still yield explicit skips. See the [compatibility table](docs/FORMAT_PARSER.md).
+- Keep the single-file CLI, Report v1 and public signatures. Add one-sided and aggregate report APIs, deterministic parser tests and real Git integration tests on both CI runners.
+
 ## 0.1.0
 
 Initial release candidate for teams adopting localization checks in an existing codebase.

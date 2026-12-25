@@ -86,7 +86,7 @@ test "long Unicode, large signatures and truncation" {
 }
 
 ///|
-/// Park-Miller style recurrence, bounded below Int32 overflow.
+/// Linear congruential generator, bounded below Int32 overflow.
 test "seed 1729: 1000 valid permutations and 1000 malformed tails" {
   let mut seed = 1729
   fn pick(n : Int32) -> Int32 {

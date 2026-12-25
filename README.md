@@ -13,8 +13,8 @@ XCStrings Delta 是一个基于 MoonBit 开发的 Xcode 国际化资源检查工
 
 项目提供两种检查方式：
 
-- `check`：检查当前 `.xcstrings` 文件中的翻译问题。
-- `diff`：比较同一用途的两个版本的 `.xcstrings` 文件，找出本次修改引入的新问题。
+- `check`：检查单个 `.xcstrings` 文件或整个项目目录。
+- `diff`：比较两个文件、两次提交或暂存区，找出本次修改引入的新问题。
 
 在日常开发和 CI 流程中，可以通过 `diff` 阻止包含新增翻译错误的代码合并，同时保留历史问题的检查结果，方便维护者逐步修复。
 
@@ -110,7 +110,19 @@ diff BASE HEAD --locale TAG [--locale TAG ...] [--format text|json]
 - 使用 `diff` 时，两个文件必须具有相同的源语言。
 - 文件路径包含空格时，需要使用引号。
 
-工具不会修改输入文件，也不会自动选择 Git 基线版本，比较使用的文件由调用方提供。
+### 按项目检查
+
+下面三条命令分别检查当前目录、分支从共同祖先以来的变更、下一次提交将包含的变更。
+
+```bash
+node _build/js/debug/build/cmd/main/main.js check --project . --locale zh-Hans
+node _build/js/debug/build/cmd/main/main.js diff --base origin/main --merge-base --locale zh-Hans
+node _build/js/debug/build/cmd/main/main.js diff --staged --locale zh-Hans --format json
+```
+
+`diff --base REF` 默认直接和 HEAD 比，也可用 `--head REF` 指定另一端。Git 模式支持 `--repo DIR`，只读提交或索引中的内容。暂存后再编辑文件不会影响 `--staged` 的结果。CI 需要提前取到比较用的提交。
+
+每个资源独立比较，Git 识别出的重命名沿用原文件的问题历史。项目 JSON 在 `catalogs` 中保留每份完整报告，汇总结果见 `summary.blockingErrors`。详见[项目检查和报告](docs/GIT.md)。
 
 ### 使用示例
 
@@ -138,7 +150,7 @@ node _build/js/debug/build/cmd/main/main.js check fixtures/head.xcstrings --loca
 | --- | --- |
 | `0` | 没有需要阻断的错误，但可能仍存在警告、历史错误或跳过的检查项 |
 | `1` | `check` 检测到当前错误，或 `diff` 检测到新增错误 |
-| `2` | 命令用法、文件读取、编码、JSON 格式、资源结构或源语言错误 |
+| `2` | 命令用法、Git、文件读取、编码、JSON 格式、资源结构或源语言错误 |
 
 JSON 模式下，标准输出只包含一个报告对象。如果输入文件无法处理，标准输出为空，错误信息会写入标准错误。
 
@@ -146,14 +158,14 @@ JSON 模式下，标准输出只包含一个报告对象。如果输入文件无
 
 ## 检查规则与支持范围
 
-当前版本（0.1.0）支持以下检查规则：
+当前版本（0.2.0）支持以下检查规则：
 
 | 检查范围 | 具体说明 |
 | --- | --- |
 | 文件格式 | 支持 String Catalog 1.0 和 1.1 版本，排除 `shouldTranslate=false` 和 `extractionState="stale"` 的条目 |
 | 翻译记录 | 对于每个有效字符串键，每种目标语言最多报告一次 `missing_locale`，不推断系统的语言回退行为 |
 | 语言变体 | 支持主字符串、复数、设备类型和命名替换等分支，包括嵌套结构。检查以目标语言中实际存在的分支为准 |
-| 格式化参数 | 支持 `%@`、`%d`、`%lld`、`%f`、位置编号及 `%%`，将参数缺失、多余或类型不一致视为错误 |
+| 格式化参数 | 检查对象、整数、浮点、字符、字符串及指针参数，支持位置编号、静态和动态宽度与精度。见[支持表](docs/FORMAT_PARSER.md) |
 | 翻译状态 | 空值或纯空白内容报告为 `empty_value`；缺少翻译状态或状态不是 `translated` 时报告为 `review_state`。两者均为警告 |
 | 跳过的检查项 | 源文案缺失、分支无法匹配、空值、复杂格式或未知变体会记录在 `skips` 中，不使用字符串键名代替源文案 |
 
@@ -165,7 +177,7 @@ XCStrings Delta 主要针对国际化资源的静态结构和格式进行检查�
 - 不判断翻译内容在语义上是否准确。
 - 不验证所有语言的复数规则及替换引用关系。
 - 不自动推断字符串键的重命名关系。
-- 不提供自动翻译、文件修改或 Git 操作功能。
+- 不执行自动翻译、文件修复、签出或暂存操作。
 - 暂未进行 Xcode 运行时验证。
 
 ## 在 MoonBit 项目中使用
@@ -204,6 +216,7 @@ moon check --target js --deny-warn
 moon build --target js
 moon test --target js
 node scripts/smoke.mjs
+node scripts/git-integration.mjs
 moon run examples/basic
 ```
 

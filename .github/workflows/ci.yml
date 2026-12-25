@@ -27,6 +27,8 @@ jobs:
       - run: moon run examples/basic
       - run: moon run examples/basic --target js
       - run: node scripts/smoke.mjs
+      - run: git --version
+      - run: node scripts/git-integration.mjs
       - run: moon fmt
       - run: moon info
       - run: git diff --exit-code

@@ -4,7 +4,7 @@
 
 ## 在外部项目使用
 
-0.1.0 的模块名为 `lyy12377/xcstrings_delta`。本地验证不依赖注册表。先准备一个空目录，将仓库克隆到其中，再建立同级的 `consumer/`。目录结构如下。
+0.2.0 的模块名为 `lyy12377/xcstrings_delta`。本地验证不依赖注册表。先准备一个空目录，将仓库克隆到其中，再建立同级的 `consumer/`。目录结构如下。
 
 ```text
 demo/
@@ -19,9 +19,9 @@ demo/
 
 ```text
 name = "demo/consumer"
-version = "0.1.0"
+version = "0.2.0"
 import {
-  "lyy12377/xcstrings_delta@0.1.0",
+  "lyy12377/xcstrings_delta@0.2.0",
 }
 ```
 
@@ -43,7 +43,7 @@ moon run .
 moon run . --target js
 ```
 
-示例应依次打印阻断数 0 和 1。正式版本发布后，在工作区以外的新模块中可使用 `moon add lyy12377/xcstrings_delta@0.1.0` 安装，包导入方式相同。
+示例应依次打印阻断数 0 和 1。正式版本发布后，在工作区以外的新模块中可使用 `moon add lyy12377/xcstrings_delta@0.2.0` 安装，包导入方式相同。
 
 ## 调用约定
 
@@ -87,9 +87,15 @@ fn review(text : String) -> Unit {
 
 规则分别判断。新增一个空白翻译可以解决直接缺项，同时新增空值警告。旧的参数错误若因译文变空而无法重查，则退出比较。源文案必须是当版同路径的显式值。仅检查目标实际存在的叶子，不要求语言间复数类别一致。
 
-参数从 1 开始自动编号，或在同一字符串中统一使用显式编号。位置是无前导零的正整数，上限 2147483647。源和目标可独立选用编号方式。相同位置可以同型复用。比如 `User %@, %lld files` 可以译为 `%2$lld 个文件，来自 %1$@`。类型按 `@`、`d`、`lld`、`f` 严格区分。精度、宽度、裸百分号、命名替换调用、混合编号、编号溢出及冲突会跳过整对叶子，防止部分扫描产生误报。命名替换中的独立子分支仍会遍历。
+参数从 1 开始自动编号，或在同一字符串中统一使用显式编号。位置是无前导零的正整数，上限 2147483647。源和目标可独立选用编号方式。相同位置可以同型复用。比如 `User %@, %lld files` 可以译为 `%2$lld 个文件，来自 %1$@`。按[参数类型表](FORMAT_PARSER.md)比较规范类型。静态宽度和精度不占参数，动态字段各消耗一个整数。裸百分号、命名替换调用、混合编号、编号溢出及冲突会跳过整对叶子，防止部分扫描产生误报。命名替换中的独立子分支仍会遍历。
 
-## 报告结构
+## 项目接口（0.2.0 新增）
+
+`one_sided(text, options, deleted=false)` 验证新增资源并返回 introduced 报告。删除时传 `deleted=true`，只分析 base 侧，返回带原因的 retired 报告。无须伪造空输入。
+
+用 `CatalogReport::{ change, base_path, head_path, report }` 包装每个独立结果。将同模式、同一组语言的结果传入 `aggregate(mode, base, head, options, catalogs)`，返回排序后的 ProjectReport。调用方提供模式、可选版本标识和相对路径，库检查语言集合是否一致，不访问 Git 或验证路径。用 `project.render(json=true)` 生成[项目 JSON](GIT.md)，或传 false 生成文本。通过 `project.summary.blocking_errors` 判断是否阻断。
+
+## 单文件报告结构
 
 MoonBit 字段采用下划线命名，JSON 使用下表的字段名。
 

@@ -91,6 +91,13 @@ try {
   const base = commit('base')
   const diff = ['diff','--base',base]
   assert.deepEqual(run(diff).p.catalogs,[]) // G01
+  rmSync(join(repo,'deleted.xcstrings'))
+  git('add','.')
+  const retired=run(staged).p
+  assert.equal(retired.summary.statuses.retired,1)
+  assert.equal(retired.summary.blockingErrors,0)
+  put('deleted.xcstrings',catalog('%@','deleted'))
+  git('add','.')
   put('existing.xcstrings',catalog('old %@','existing'))
   git('add','.')
   assert.equal(run(staged).p.summary.statuses.existing,1) // G03
@@ -154,6 +161,10 @@ try {
   assert.match(run(staged,2),/broken.*version/) // G16
   rmSync(join(repo,'broken.xcstrings'))
   git('add','-A')
+  put('untracked.xcstrings',Buffer.from([255]))
+  assert.match(run(['check','--project','.'],2),/untracked.*UTF-8/)
+  assert.deepEqual(run(staged).p.catalogs,[])
+  rmSync(join(repo,'untracked.xcstrings'))
   const project = ['check','--project','.', '--locale','de','--locale','fr']
   put('.git/ignored.xcstrings','{}')
   symlinkSync(repo,join(repo,'loop'),process.platform==='win32'?'junction':'dir')
@@ -186,6 +197,12 @@ try {
     ['price.xcstrings',[['introduced','argument_type',1]]],
     ['repair.xcstrings',[['resolved','argument_type',1]]]
   ])
+  const text = spawnSync(process.execPath,[cli,'diff','--base',prices,'--locale','fr'],{cwd:repo,env,encoding:'utf8'})
+  assert.equal(text.status,1)
+  assert.match(text.stdout,/git-diff.*blocking=1/)
+  assert.match(text.stdout,/price\.xcstrings/)
+  assert.equal(text.stderr,'')
+  calls++
   git('switch','-qc','other',base)
   put(file,catalog('branch %lld'))
   const other=commit('diverge')
