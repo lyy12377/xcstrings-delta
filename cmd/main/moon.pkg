@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/core/json",
   "lyy12377/xcstrings_delta" @delta,
 }
 

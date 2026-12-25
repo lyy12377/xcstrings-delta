@@ -1,13 +1,23 @@
 ///|
 let usage =
-  #|XCStrings Delta 0.1.0
-  #|  check FILE --locale TAG [--locale TAG ...] [--format text|json]
-  #|  diff BASE HEAD --locale TAG [--locale TAG ...] [--format text|json]
+  #|XCStrings Delta 0.2.0
+  #|  check FILE | check --project DIR
+  #|  diff BASE HEAD
+  #|  diff --base REF [--head REF] [--merge-base] [--repo DIR]
+  #|  diff --staged [--repo DIR]
+  #|All modes require --locale TAG [--locale TAG ...] [--format text|json]
   #|Exit 0 pass, 1 blocking errors, 2 invalid input. Requires Node 22.3+.
 
 ///|
+priv enum Mode {
+  Single(Array[String])
+  Directory(String)
+  Git(String, String, String, Bool, Bool)
+}
+
+///|
 priv struct Args {
-  files : Array[String]
+  mode : Mode
   tags : Array[String]
   json : Bool
 }
@@ -19,34 +29,77 @@ fn parse_args(args : Array[String]) -> Args raise @delta.InputError {
   }
   let files = []
   let tags = []
-  let mut format = None
+  let opts : Map[String, String] = Map([])
   let mut i = 1
   while i < args.length() {
     let arg = args[i]
     i += 1
-    if arg == "--locale" || arg == "--format" {
-      guard i < args.length() && !args[i].has_prefix("-") else {
-        raise @delta.Invalid("Missing value for \{arg}")
-      }
-      let value = args[i]
-      i += 1
-      if arg == "--locale" {
-        tags.push(value)
-      } else {
-        guard format is None && (value == "json" || value == "text") else {
-          raise @delta.Invalid("Expected one --format text|json")
+    guard !opts.contains(arg) else { raise @delta.Invalid("Duplicate \{arg}") }
+    match arg {
+      "--staged" | "--merge-base" => opts[arg] = "true"
+      "--base" | "--head" | "--repo" | "--project" | "--locale" | "--format" => {
+        guard i < args.length() &&
+          !args[i].has_prefix("-") &&
+          !args[i].is_empty() else {
+          raise @delta.Invalid("Missing value for \{arg}")
         }
-        format = Some(value)
+        let value = args[i]
+        i += 1
+        if arg == "--locale" {
+          tags.push(value)
+        } else {
+          opts[arg] = value
+        }
       }
-    } else if arg.has_prefix("-") {
-      raise @delta.Invalid("Unknown option")
-    } else {
-      files.push(arg)
+      _ => {
+        guard !arg.has_prefix("-") else {
+          raise @delta.Invalid("Unknown option")
+        }
+        files.push(arg)
+      }
     }
   }
-  guard files.length() == (if args[0] == "check" { 1 } else { 2 }) &&
-    !tags.is_empty() else {
-    raise @delta.Invalid(usage)
+  guard !tags.is_empty() else {
+    raise @delta.Invalid("Supply --locale TAG\n" + usage)
   }
-  { files, tags, json: format == Some("json"), }
+  let format = opts.remove_and_get("--format").unwrap_or("text")
+  guard format == "text" || format == "json" else {
+    raise @delta.Invalid("Expected --format text|json")
+  }
+  let check = args[0] == "check"
+  let staged = opts.contains("--staged")
+  let merge = opts.contains("--merge-base")
+  let mode : Mode = if !files.is_empty() {
+    guard opts.is_empty() && files.length() == (if check { 1 } else { 2 }) else {
+      raise @delta.Invalid(
+        "Expected file arguments alone, without Git or project options\n" +
+        usage,
+      )
+    }
+    Single(files)
+  } else if check {
+    guard opts.get("--project") is Some(dir) && opts.length() == 1 else {
+      raise @delta.Invalid("Expected check FILE or check --project DIR")
+    }
+    Directory(dir)
+  } else {
+    guard !opts.contains("--project") &&
+      (if staged {
+        !opts.contains("--base") && !opts.contains("--head") && !merge
+      } else {
+        opts.contains("--base")
+      }) else {
+      raise @delta.Invalid(
+        "Use either --staged or --base REF [--head REF] [--merge-base]",
+      )
+    }
+    Git(
+      opts.get("--repo").unwrap_or("."),
+      opts.get("--base").unwrap_or(""),
+      opts.get("--head").unwrap_or("HEAD"),
+      merge,
+      staged,
+    )
+  }
+  { mode, tags, json: format == "json", }
 }

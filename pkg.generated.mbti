@@ -7,9 +7,13 @@ import {
 }
 
 // Values
+pub fn aggregate(String, String?, String?, Options, Array[CatalogReport]) -> ProjectReport raise InputError
+
 pub fn check(String, Options) -> Report raise InputError
 
 pub fn diff(String, String, Options) -> Report raise InputError
+
+pub fn one_sided(String, Options, deleted~ : Bool) -> Report raise InputError
 
 pub fn render_json(Report) -> String
 
@@ -22,6 +26,14 @@ pub(all) suberror InputError {
 }
 
 // Types and methods
+pub(all) struct CatalogReport {
+  change : String
+  base_path : String?
+  head_path : String?
+  report : Report
+}
+pub impl @json.ToJson for CatalogReport
+
 pub struct Counts {
   current_errors : Int32
   blocking_errors : Int32
@@ -51,6 +63,18 @@ pub impl @json.ToJson for Issue
 pub(all) struct Options {
   locales : Array[String]
 }
+
+pub struct ProjectReport {
+  mode : String
+  base : String?
+  head : String?
+  locales : Array[String]
+  catalogs : Array[CatalogReport]
+  summary : Summary
+  skip_count : Int32
+}
+pub fn ProjectReport::render(Self, json~ : Bool) -> String
+pub impl @json.ToJson for ProjectReport
 
 pub struct Report {
   schema_version : Int32
