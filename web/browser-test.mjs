@@ -141,6 +141,9 @@ try {
 
   await page.setViewportSize({ width: 375, height: 812 })
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  const localeBox = await page.locator('#locale').boundingBox()
+  const policyBox = await page.locator('#strict').boundingBox()
+  assert.ok(localeBox.x + localeBox.width < policyBox.x, 'Locale and policy controls must not overlap')
   await page.locator('#filter').selectOption('gained')
   assert.equal(await page.locator('#finding-count').textContent(), '0 条结果')
   assert.deepEqual(errors, [])

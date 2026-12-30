@@ -18,7 +18,7 @@ h1 span { color: #b2c9d8; font-weight: 450; }
 main { padding-block: 24px 42px; }
 .controls, .metrics, .review { display: grid; gap: 12px; }
 .controls { grid-template-columns: 1.35fr 1fr 1fr .72fr auto; align-items: start; padding: 16px; border: 1px solid var(--line); background: #fff; border-radius: 12px; }
-.field { display: grid; gap: 5px; min-width: 0; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; min-width: 0; }
 label { font-size: .84rem; font-weight: 650; }
 .toggle { align-self: center; display: flex; align-items: center; gap: 6px; min-height: 42px; }
 input, select, textarea, button { font: inherit; }
@@ -78,6 +78,7 @@ dd { margin: 3px 0 0; color: var(--quiet); font-family: ui-monospace, monospace;
   main { padding-top: 12px; }
   .controls, .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .decision, .controls .field:first-child { grid-column: 1 / -1; }
+  .toggle { align-self: end; min-height: 36px; }
   .review { grid-template-columns: 1fr; }
   #findings { max-height: 215px; }
 }
