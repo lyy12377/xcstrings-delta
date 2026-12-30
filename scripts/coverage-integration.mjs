@@ -24,7 +24,7 @@ function run(args, status, format = 'json-v2') {
     return result.stderr
   }
   assert.equal(result.stderr, '')
-  if (format === 'text') return result.stdout
+  if (format === 'text' || format === 'markdown') return result.stdout
   const report = JSON.parse(result.stdout)
   if (format === 'json-v2') {
     assert.equal(report.schemaVersion, 2)
@@ -54,6 +54,8 @@ assert.equal(lost.decision.coverageBlocking, 0)
 const rejected = diff(baseFile, headFile, 1, strict)
 assert.equal(rejected.decision.coverageBlocking, 1)
 assert.match(rejected.decision.coverageReasons[0].reason, /^target: /)
+assert.match(run(['diff', baseFile, headFile, ...strict], 1, 'markdown'), /\*\*BLOCK\*\*.*coverage blocking 1/)
+assert.match(run(['diff', baseFile, headFile], 0, 'markdown'), /\*\*PASS\*\*/)
 assert.equal(diff(headFile, baseFile, 0, strict).coverage.transitions.gained, 1)
 assert.equal(diff(baseFile, baseFile, 0, strict).coverage.transitions.still_checked, 1)
 assert.match(run(['diff', baseFile, headFile, ...strict], 1, 'text'), /lost .*files\.count/)
@@ -98,6 +100,27 @@ try {
   writeFileSync(file, '{')
   assert.match(diff(baseFile, file, 2, strict), /head .*invalid JSON/)
   assert.match(diff(file, baseFile, 2), /base .*invalid JSON/)
+  assert.match(run(['diff', baseFile, file, ...strict], 2, 'markdown'), /head .*invalid JSON/)
+
+  const optIn = ['--source-policy', 'key-candidate']
+  const untrustedKey = '<img src=https://unsafe.example/>|\\*_[x]\n# injected'
+  write(file, { ...base, strings: {
+    [untrustedKey]: {},
+    '%lld files': { localizations: { 'zh-Hans': { stringUnit: { value: '%@', state: 'translated' } } } },
+  } })
+  const candidates = run(['check', file, ...optIn], 1)
+  assert.equal(candidates.summary.currentErrors, 1)
+  assert.equal(candidates.candidates[0].state, 'checked_fail')
+  assert.equal(candidates.coverage.head.unverified, 1)
+  const markdown = run(['check', file, ...optIn], 1, 'markdown')
+  assert.match(markdown, /key candidate \(head\) checked_fail/)
+  assert.match(markdown, /&#60;img/)
+  assert.match(markdown, /&#124;/)
+  assert.ok(!markdown.includes('<img') && !markdown.includes('https://unsafe') && !markdown.includes('\n# injected'))
+  assert.match(run(['check', file, ...optIn], 2, 'json'), /requires json-v2 or markdown/)
+  const dirCandidates = run(['check', '--project', tmp, ...optIn], 1)
+  assert.equal(dirCandidates.sourcePolicy, 'key-candidate')
+  assert.equal(dirCandidates.catalogs[0].report.candidates.length, 1)
 
   // Force Git to recognize the move by keeping plentiful unchanged context.
   const withContext = (catalog, name) => ({
@@ -123,6 +146,7 @@ try {
   const state = git('status', '--short')
   const tree = git('write-tree')
   const project = run(['diff', '--repo', tmp, '--staged', ...strict], 1)
+  assert.match(run(['diff', '--repo', tmp, '--staged', ...strict, ...optIn], 1, 'markdown'), /coverage blocking 1/)
   assert.equal(git('status', '--short'), state)
   assert.equal(git('write-tree'), tree)
   assert.equal(project.coverage.transitions.lost, 1)
@@ -141,6 +165,14 @@ try {
   assert.equal(directory.coverage.base, null)
   assert.equal(directory.catalogs[0].report.coverage.checks[0].resource, 'moved.xcstrings')
   assert.match(run(['check', '--project', tmp, ...strict], 2), /requires diff/)
+  git('rm', '-q', 'moved.xcstrings')
+  write(join(tmp, 'fresh.xcstrings'), head)
+  git('add', 'fresh.xcstrings')
+  const oneSided = run(['diff', '--repo', tmp, '--staged', ...strict], 0)
+  assert.equal(oneSided.coverage.transitions.lost, 0)
+  assert.equal(oneSided.coverage.transitions.removed, 25)
+  assert.equal(oneSided.coverage.transitions.new_unverified, 1)
+  assert.equal(oneSided.catalogs.find(item => item.change === 'deleted').report.coverage.checks[0].head.reason, 'catalog absent')
 } finally {
   rmSync(tmp, { recursive: true, force: true })
 }

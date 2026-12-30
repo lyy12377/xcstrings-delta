@@ -8,6 +8,8 @@ priv struct Leaf {
 priv struct Tree {
   leaves : Map[Array[(String, String)], Leaf]
   gaps : Array[(Array[(String, String)], String)]
+  plurals : Array[(Array[(String, String)], Array[String])]
+  substitutions : Array[SubstitutionDef]
 }
 
 ///|
@@ -39,6 +41,11 @@ fn walk(
       continue
     }
     let choices = object(Some(branch), location)
+    if kind == "plural" {
+      let names = choices.keys().to_array()
+      names.sort_by(String::lexical_compare)
+      tree.plurals.push((path, names))
+    }
     if choices.is_empty() {
       tree.gaps.push((path, "empty \{kind} variation"))
     }
@@ -50,14 +57,23 @@ fn walk(
   for name, child in subs {
     let location = "\{at}.substitutions[\{quote(name)}]"
     let details = object(Some(child), location)
-    if details.get("formatSpecifier") is Some(spec) {
-      ignore(field(Some(spec), "\{location}.formatSpecifier"))
+    let spec = match details.get("formatSpecifier") {
+      None => None
+      Some(spec) => Some(field(Some(spec), "\{location}.formatSpecifier"))
     }
-    if details.get("argNum") is Some(arg) {
+    let index = if details.get("argNum") is Some(arg) {
       guard arg is Number(n, ..) && n.is_finite() && n.trunc() == n else {
         raise Invalid("\{location}.argNum: expected integer")
       }
+      if n >= 1.0 && n <= 2147483647.0 {
+        Some(n.to_int())
+      } else {
+        None
+      }
+    } else {
+      None
     }
+    tree.substitutions.push({ name, owner: path, index, spec, })
     walk(tree, child, path + [("substitution", name)], location)
   }
   if !fields.contains("stringUnit") && variations.is_empty() && subs.is_empty() {

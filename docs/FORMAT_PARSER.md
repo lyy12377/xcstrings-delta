@@ -32,3 +32,9 @@ q 归一为 ll。保留有符号与无符号、不同长度、对象、两种字
 扫描完成才比较签名。任一侧失败时整对只记录一个带 source 或 target 前缀的 skip，先查源侧。unsupported 表示未支持的语法或组合，invalid 表示截断、编号非法、混用或溢出，conflict 表示同一位置被当作不同类型。独立的翻译状态和空白规则不受影响。
 
 [固定的 CotEditor Document 样本](https://github.com/coteditor/CotEditor/blob/9e153469d18d732a4c36e2a67b4a803608197015/CotEditor/Localizables/Document%20Window/Document.xcstrings) 中，主串可引用多个 `%#@name@`，同一 localization 的 substitutions 按名称保存 argNum、formatSpecifier 和 variations，复数叶子还可能出现 `%arg`。解析器保留引用名称，分别报告 named substitution 和 catalog substitution argument，不把它们当作普通对象或十六进制浮点。仍按实际路径遍历各子分支。尚未从 [String Catalog 文档](https://developer.apple.com/documentation/xcode/localizing-and-varying-text-with-a-string-catalog) 确认通用绑定规则，因此不推断替换参数和外层位置之间的关系。
+
+## 增强报告的命名替换检查
+
+JSON v2 的补充扫描复用常规格式语法，识别 `%#@name@`、`%N$#@name@` 和 `%arg` 及各自的 UTF-16 偏移。每个叶子至多扫描 256 个转换指令的 token。每个 localization 独立解析。以顶层定义的正整数 `argNum` 和单一 `formatSpecifier` 给出处于已知子集的绑定证据。`%arg` 只能使用一层外部定义，嵌套引用与混合隐式槽位保留未验证。
+
+同名引用可复用同一类型，未定义的重复引用集中报告并保留所有偏移。静态冲突包括引用位置与定义不符、同槽位定义类型不兼容、显式普通参数与替换相冲突。两端主串均可明确映射时，复用常规签名比较，允许名称变化和显式位置重排。诊断为静态信息或警告。旧版 skips 和正式覆盖保持保守，局部存在有效绑定不能证明所有变体在 Xcode 或 Foundation 都可运行。

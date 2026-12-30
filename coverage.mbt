@@ -45,6 +45,10 @@ pub struct Coverage {
 pub struct Analysis {
   report : Report
   coverage : Coverage
+  plurals : Array[PluralGroup]
+  substitutions : Array[SubstitutionFinding]
+  candidates : Array[CandidateCheck]
+  key_candidate : Bool
   fail_on_coverage_loss : Bool
 }
 

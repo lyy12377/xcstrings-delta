@@ -11,7 +11,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {
     "moon.mod", "moon.pkg", "README.md", "LICENSE", "docs/API.md", "docs/GIT.md",
-    "docs/FORMAT_PARSER.md", "project.mbt", "coverage.mbt", "report_v2.mbt",
+    "docs/FORMAT_PARSER.md", "docs/UNICODE-LICENSE.txt", "project.mbt",
+    "coverage.mbt", "report_v2.mbt", "plural_data.mbt",
     "internal/format/scan.mbt", "examples/basic/main.mbt", "fixtures/expected.json",
     "fixtures/coverage/base.xcstrings", "fixtures/coverage/head.xcstrings",
 }
@@ -54,7 +55,7 @@ def validate_and_extract(archive, lib, expected_metadata):
                 or ".." in path.parts or not path.parts or path.parts[0] == "web"
                 or any(part.startswith(".") for part in path.parts)
                 or stat.S_ISLNK(entry.external_attr >> 16)
-                or (path.suffix not in EXTENSIONS and name != "LICENSE")
+                or (path.suffix not in EXTENSIONS and name not in {"LICENSE", "docs/UNICODE-LICENSE.txt"})
             ):
                 raise RuntimeError(f"Unexpected release file: {name}")
         if metadata(package.read("moon.mod").decode("utf8")) != expected_metadata:

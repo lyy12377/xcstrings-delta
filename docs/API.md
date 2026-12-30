@@ -160,3 +160,10 @@ fn coverage_gate(base : String, head : String) -> Bool raise @delta.InputError {
 - 当两侧都有活跃叶子，已执行转未验证为 `lost`，反向为 `gained`。持续状态为 `still_checked` 或 `still_unverified`。新增叶子为 `added` 或 `new_unverified`。移除或排除为 `removed` 或 `excluded`。check 只给 `current`。多个参数错误仍对应一条检查记录。
 - 每条 `coverage.checks` 记录包含双侧状态、位置、显式源依据、可用签名、未验证原因。位置是结构路径。签名以参数编号排序。项目根级提供汇总，明细在各 `catalogs[].report`。单文件 `resource` 为 null。
 - `decision` 给出 `legacyBlockingErrors`、`coverageBlocking`、`blocking`、`exitCode` 和 `coverageReasons`。普通策略只统计旧错误，显式严格策略增加每条 `lost`。非法输入继续抛出 `InputError`。
+
+### 复数、替换和候选源
+
+- `plurals` 含 Head 已存在的 cardinal 复数节点、目标类别、缺失项和额外类别。`missingOther` 和 `missing` 为警告依据，`extra` 为提示。未知标签的 `categories` 为 null。不同语言允许不同类别。数字示例包含小数时，以字符串保留可见小数位。Studio 中整数演示只提供整数样例。
+- `substitutions` 提供 Base 和 Head 的静态诊断。引用和 `%arg` 的 `offsets` 为当前叶子中从 0 起数的 UTF-16 位置。绑定信息与正式 `argument_signature` 覆盖分开，只有两边外层签名均有明确证据时才比较槽位。详见[语法范围](FORMAT_PARSER.md#增强报告的命名替换检查)。
+- `key_candidate=true` 启用 `candidates`。仅分析无显式源记录、无复杂目标分支、且键自身含受支持参数的叶子。候选保留双侧标记和签名，对原问题、覆盖分母、修复计数或阻断没有影响。CLI 使用 `--source-policy key-candidate`，可与 `json-v2`、`markdown` 组合。
+- `Analysis::render_markdown` 和 `ProjectAnalysis::render_markdown` 导出审查摘要。调用方用同一分析的 `blocks()` 决定退出状态。

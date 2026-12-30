@@ -4,19 +4,25 @@ fn execute(args : Args) -> Unit raise @delta.InputError {
   let project : @delta.ProjectAnalysis = match args.mode {
     Single(files) => {
       let r = if files.length() == 1 {
-        @delta.analyze(read(files[0], "head"), options)
+        @delta.analyze(
+          read(files[0], "head"),
+          options,
+          key_candidate=args.key_candidate,
+        )
       } else {
         @delta.analyze_diff(
           read(files[0], "base"),
           read(files[1], "head"),
           options,
           fail_on_coverage_loss=args.strict,
+          key_candidate=args.key_candidate,
         )
       }
       println(
         match args.format {
           "json" => @delta.render_json(r.report)
           "json-v2" => r.render_json()
+          "markdown" => r.render_markdown()
           _ => r.render_text()
         },
       )
@@ -32,7 +38,11 @@ fn execute(args : Args) -> Unit raise @delta.InputError {
         if name.is_empty() {
           continue
         }
-        let analysis = @delta.analyze(read(root + "/" + name, "head"), options) catch {
+        let analysis = @delta.analyze(
+          read(root + "/" + name, "head"),
+          options,
+          key_candidate=args.key_candidate,
+        ) catch {
           @delta.Invalid(m) =>
             raise @delta.Invalid(@json.to_json(name).stringify() + ": " + m)
         }
@@ -43,7 +53,14 @@ fn execute(args : Args) -> Unit raise @delta.InputError {
           analysis,
         })
       }
-      @delta.aggregate_analysis("project-check", None, None, options, reports)
+      @delta.aggregate_analysis(
+        "project-check",
+        None,
+        None,
+        options,
+        reports,
+        key_candidate=args.key_candidate,
+      )
     }
     Git(repo, base, head, merge, staged) => {
       let fields = payload(snapshots(repo, base, head, merge, staged))
@@ -55,7 +72,9 @@ fn execute(args : Args) -> Unit raise @delta.InputError {
       }
       let reports = []
       for c in changes(fields) {
-        reports.push(inspect_change(repo, c, options, args.strict))
+        reports.push(
+          inspect_change(repo, c, options, args.strict, args.key_candidate),
+        )
       }
       @delta.aggregate_analysis(
         if staged {
@@ -68,6 +87,7 @@ fn execute(args : Args) -> Unit raise @delta.InputError {
         options,
         reports,
         fail_on_coverage_loss=args.strict,
+        key_candidate=args.key_candidate,
       )
     }
   }
@@ -75,6 +95,7 @@ fn execute(args : Args) -> Unit raise @delta.InputError {
     match args.format {
       "json" => project.report.render(json=true)
       "json-v2" => project.render_json()
+      "markdown" => project.render_markdown()
       _ => project.render_text()
     },
   )

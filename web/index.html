@@ -17,8 +17,9 @@
       <div class="field">
         <label for="example">内置案例</label>
         <select id="example">
-          <option value="errors">错误总数相同，新增 2 项</option>
+          <option value="errors">错误总数相同，仍有新增</option>
           <option value="coverage">零错误也可能失去检查</option>
+          <option value="plurals">俄语缺少复数分支</option>
           <option value="local" disabled>本地文件</option>
         </select>
       </div>
@@ -90,6 +91,7 @@
         <div id="evidence"></div>
         <div class="download">
           <button type="button" id="export" disabled>导出 JSON 报告</button>
+          <button type="button" id="export-md" disabled>导出 Markdown</button>
           <p class="muted">报告可能包含敏感键名。</p>
         </div>
       </section>

@@ -82,7 +82,12 @@ fn parse_catalog(text : String, side : String) -> Catalog raise InputError {
     let raw = optional_object(row.get("localizations"), "\{at}.localizations")
     let records = Map([])
     for locale, record in raw {
-      let tree = Tree::{ leaves: Map([]), gaps: [], }
+      let tree = Tree::{
+        leaves: Map([]),
+        gaps: [],
+        plurals: [],
+        substitutions: [],
+      }
       walk(tree, record, [], "\{at}.localizations[\{quote(locale)}]")
       records[locale] = tree
     }

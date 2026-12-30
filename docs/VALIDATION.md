@@ -4,11 +4,20 @@
 
 [九条验收对照](ACCEPTANCE.md)。本地工具链为 Windows x64、moon 0.1.20261218、moonc v1.0.0-rc3+59b6157b9、Node.js 24.22.0、Python 3.9.6、Git 2.54.0.windows.1。
 
+- 默认 WASM 与 JS 后端各通过 40 项测试。原 smoke 及 35 次 Git CLI 检查保持通过。
+
 - 原 fixtures 两版各有 3 项错误，比较时新增 2 项阻断。覆盖样例的参数错误为 0，`lost=1`。默认和严格策略的真实进程退出分别为 0 和 1。反向比较 `gained=1`。删除和排除独立统计。
 - `node scripts/coverage-integration.mjs` 测试 v1 与文本兼容、非法输入、严格策略的选项错误、目录以及 Git 提交和暂存。联合案例在两个同键资源中各有一次覆盖退化和恢复，仍然严格阻断。
 - Windows Edge 真实浏览器测试复核两组 CLI 报告、文件选择、语言、键盘、Head 编辑、错误与重置、下载和窄屏。Chrome 是 CI 的默认测试浏览器。
+- 六语种复数覆盖了完整类别、未知地区标签和设备分支。Studio 的俄语例子可选择数字 2 定位 `few`，补回分支后警告消失。命名替换测试覆盖复用、冲突、未知、嵌套和扫描预算。CLI 和 Studio 的 Markdown 严格报告一致，恶意标签转义测试包括 HTML、管道、链接和换行。
 - 独立消费者从新生成的 ZIP 抽取根包并运行默认和 JS 后端。归档排除 Studio 和浏览器开发依赖。
 - 公开注册表索引 `883b5fd2320e710d8c5cb56433ea52037de0c3f9` 中未找到模块同名记录。作者发布前需再查重。当前候选待作者发布。
+
+### 固定资料复测
+
+候选版本重新联网运行 `node scripts/regression.mjs` 的同一组 8 份固定资料，5 组缺语言断言全部通过。逐条核对 10 次单文件增强报告，正式覆盖为 783/2,859 项，未验证 2,076 项，与历史分母相同。其中 8 项含主串命名替换引用、16 项含替换分支的 `%arg`，这 24 项均找到局部静态绑定依据，仍保持为正式参数比较的未验证项。其余 2,052 项缺少显式源。启用 `key-candidate` 后独立得到 186 条候选记录。固定资料未用于推断准确率或验证 Foundation 行为。
+
+复数表为 Unicode CLDR 46 数据。用 [原始 plurals.xml](https://raw.githubusercontent.com/unicode-org/cldr/release-46/common/supplemental/plurals.xml) 执行 `python scripts/generate-plurals.py PATH_TO_PLURALS_XML`，脚本核对输入摘要再生成表。复查格式用 `moon fmt`。样本保留许可说明见 [Unicode-3.0](UNICODE-LICENSE.txt)。
 
 ## 0.2.0 历史验证
 

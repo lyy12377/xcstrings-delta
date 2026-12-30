@@ -23,6 +23,7 @@ const sample = dir => Object.fromEntries(['base', 'head'].map(side => [
 const cases = {
   errors: sample('../fixtures/'),
   coverage: sample('../fixtures/coverage/'),
+  plurals: sample('../fixtures/plurals/'),
 }
 writeFileSync(new URL('cases.mjs', output), 'export const cases = ' + JSON.stringify(cases) + '\n')
 console.log('Studio built at ' + fileURLToPath(output))

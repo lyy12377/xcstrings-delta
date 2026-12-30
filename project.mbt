@@ -14,6 +14,7 @@ pub fn analyze_one_sided(
   options : Options,
   deleted~ : Bool,
   fail_on_coverage_loss~ : Bool = false,
+  key_candidate~ : Bool = false,
 ) -> Analysis raise InputError {
   let side = if deleted { "base" } else { "head" }
   let catalog = parse_catalog(text, side)
@@ -34,6 +35,14 @@ pub fn analyze_one_sided(
   {
     report: finish("diff", catalog.source, tags, { ..scan, issues, }),
     coverage: checks,
+    substitutions: inspect_substitutions(catalog, tags, side),
+    candidates: candidate_checks(catalog, tags, side, key_candidate),
+    key_candidate,
+    plurals: if deleted {
+      []
+    } else {
+      inspect_plurals(catalog, tags)
+    },
     fail_on_coverage_loss,
   }
 }

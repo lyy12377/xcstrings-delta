@@ -85,6 +85,7 @@ fn inspect_change(
   c : Change,
   options : @delta.Options,
   strict : Bool,
+  key_candidate : Bool,
 ) -> @delta.CatalogAnalysis raise @delta.InputError {
   let analysis = try {
     match c.change {
@@ -94,6 +95,7 @@ fn inspect_change(
           options,
           deleted=false,
           fail_on_coverage_loss=strict,
+          key_candidate~,
         )
       "deleted" =>
         @delta.analyze_one_sided(
@@ -101,6 +103,7 @@ fn inspect_change(
           options,
           deleted=true,
           fail_on_coverage_loss=strict,
+          key_candidate~,
         )
       _ =>
         @delta.analyze_diff(
@@ -108,6 +111,7 @@ fn inspect_change(
           payload(blob(repo, c.after)),
           options,
           fail_on_coverage_loss=strict,
+          key_candidate~,
         )
     }
   } catch {

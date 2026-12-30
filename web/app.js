@@ -16,8 +16,12 @@ let currentExample = 'errors'
 let worker
 let report
 let exportedJson
+let exportedMarkdown
 let entries = []
 let activeEntry
+const batchSize = 200
+let visibleLimit = batchSize
+const decoded = new Map()
 
 const statuses = {
   introduced: '新增问题', existing: '延续问题', resolved: '已修复', retired: '退出比较',
@@ -44,11 +48,17 @@ function parse(text) {
   }
 }
 
+function catalog(side) {
+  const text = side === 'base' ? files.base.text : headText.value
+  if (decoded.get(side)?.text !== text) decoded.set(side, { text, parsed: parse(text) })
+  return decoded.get(side).parsed
+}
+
 function refreshLocales() {
   const tags = new Set()
   const sources = new Set()
-  for (const text of [files.base.text, headText.value]) {
-    const parsed = parse(text)
+  for (const side of ['base', 'head']) {
+    const parsed = catalog(side)
     if (typeof parsed?.sourceLanguage === 'string') sources.add(parsed.sourceLanguage)
     for (const item of Object.values(parsed?.strings ?? {})) {
       for (const tag of Object.keys(item?.localizations ?? {})) tags.add(tag)
@@ -84,9 +94,12 @@ function invalidate(title, state = '', message = '') {
   stop()
   report = undefined
   exportedJson = undefined
+  exportedMarkdown = undefined
   entries = []
   activeEntry = undefined
+  visibleLimit = batchSize
   get('export').disabled = true
+  get('export-md').disabled = true
   for (const id of ['error-count', 'blocking-count', 'lost-count', 'gained-count']) {
     get(id).textContent = '—'
   }
@@ -118,11 +131,12 @@ function run() {
     }
     const result = parse(data.json)
     if (result?.schemaVersion !== 2) {
-      invalidate('无法生成报告', 'error', result?.inputError || '分析器未返回有效报告。')
+      invalidate('无法生成报告', 'error', data.inputError || '分析器未返回有效报告。')
       return
     }
     report = result
     exportedJson = data.json
+    exportedMarkdown = data.markdown
     renderReport()
   }
   job.onerror = () => {
@@ -148,7 +162,7 @@ function setExample(name) {
   get('example').value = name
   headText.value = sample.head
   get('undo').disabled = true
-  locale.value = 'zh-Hans'
+  locale.value = name === 'plurals' ? 'ru' : 'zh-Hans'
   filter.value = 'attention'
   refreshLocales()
   run()
@@ -156,7 +170,7 @@ function setExample(name) {
 
 function prioritize(entry) {
   if (entry.blocking) return 0
-  if (entry.status === 'lost' || entry.status === 'new_unverified') return 1
+  if (entry.status === 'lost' || entry.status === 'new_unverified' || entry.alert) return 1
   if (entry.status === 'introduced') return 2
   return 3
 }
@@ -171,6 +185,7 @@ function renderReport() {
   get('lost-count').textContent = coverage.transitions.lost
   get('gained-count').textContent = coverage.transitions.gained
   get('export').disabled = false
+  get('export-md').disabled = false
   const identity = ({ key, locale, path }) => JSON.stringify([key, locale, path])
   const checksByLocation = new Map(coverage.checks.map(check => [identity(check), check]))
   entries = [
@@ -181,6 +196,14 @@ function renderReport() {
     ...coverage.checks.map(check => ({
       ...check, type: 'coverage', status: check.transition,
       blocking: check.transition === 'lost' && decision.policy === 'coverage-loss',
+    })),
+    ...report.plurals.map(group => ({
+      ...group, type: 'plural', status: 'plural',
+      alert: group.missingOther || group.missing.length > 0,
+    })),
+    ...report.substitutions.map(finding => ({
+      ...finding, type: 'substitution', status: 'substitution',
+      alert: finding.side === 'head' && finding.severity === 'warning',
     })),
   ].sort((a, b) => prioritize(a) - prioritize(b))
   drawFindings()
@@ -193,20 +216,21 @@ function matches(entry, view) {
     case 'errors': return entry.type === 'issue' && entry.severity === 'error' &&
       ['introduced', 'existing', 'current'].includes(entry.status)
     case 'lost': case 'gained': return entry.status === view
-    default: return entry.blocking || ['introduced', 'lost', 'gained', 'new_unverified'].includes(entry.status)
+    default: return entry.blocking || entry.alert || ['introduced', 'lost', 'gained', 'new_unverified'].includes(entry.status)
   }
 }
 
 function drawFindings() {
   const visible = entries.filter(entry => matches(entry, filter.value))
   if (!visible.includes(activeEntry)) activeEntry = visible[0]
-  results.replaceChildren(...visible.map((entry, index) => {
+  const rows = document.createDocumentFragment()
+  for (const entry of visible.slice(0, visibleLimit)) {
     const button = element('button', null, 'entry')
     button.type = 'button'
-    button.dataset.index = index
     button.setAttribute('aria-current', String(entry === activeEntry))
     button.append(element('strong', entry.key || '空键'), element('span',
-      [entry.locale, statuses[entry.status], entry.rule || entry.check].join(' · ')))
+      [entry.locale, entry.type === 'plural' ? '复数类别' : statuses[entry.status], entry.rule || entry.check]
+        .filter(Boolean).join(' · ')))
     button.addEventListener('click', () => {
       activeEntry = entry
       for (const item of results.querySelectorAll('button')) {
@@ -216,8 +240,22 @@ function drawFindings() {
     })
     const row = element('li')
     row.append(button)
-    return row
-  }))
+    rows.append(row)
+  }
+  if (visible.length > visibleLimit) {
+    const more = element('button', '显示更多结果')
+    more.type = 'button'
+    more.addEventListener('click', () => {
+      const next = visibleLimit
+      visibleLimit += batchSize
+      drawFindings()
+      results.querySelectorAll('.entry')[next]?.focus()
+    })
+    const row = element('li')
+    row.append(more)
+    rows.append(row)
+  }
+  results.replaceChildren(rows)
   get('finding-count').textContent = report ? visible.length + ' 条结果' : ''
   drawDetail()
 }
@@ -260,10 +298,13 @@ function drawDetail() {
     evidence.append(element('p', report ? '当前筛选下没有结果。' : '分析完成后显示依据。', 'muted'))
     return
   }
-  const snapshots = { base: files.base.text, head: headText.value }
+  if (entry.type === 'plural') {
+    drawPlural(entry, evidence)
+    return
+  }
   const values = {}
   for (const side of ['base', 'head']) {
-    values[side] = stringUnit(parse(snapshots[side]), entry.locale, entry.key, entry.path)
+    values[side] = stringUnit(catalog(side), entry.locale, entry.key, entry.path)
     showValue(get(side + '-value'), values[side])
   }
   const list = element('dl')
@@ -277,6 +318,14 @@ function drawDetail() {
     add('诊断', entry.message)
     if (entry.argIndex != null) add('参数 #' + entry.argIndex, '预期 ' + (entry.expected ?? '—') + ' · 实际 ' + (entry.actual ?? '—'))
     add('退出比较原因', entry.reason)
+  }
+  if (entry.type === 'substitution') {
+    add('版本', entry.side)
+    add('规则', entry.rule)
+    add('替换名', entry.name || null)
+    add('诊断', entry.reason)
+    if (entry.offsets.length) add('UTF-16 偏移', entry.offsets.join('、'))
+    if (entry.argIndex != null) add('参数 #' + entry.argIndex, entry.kind)
   }
   const check = entry.type === 'issue' ? entry.check : entry
   for (const side of ['base', 'head']) {
@@ -302,6 +351,46 @@ function drawDetail() {
     })
     evidence.append(jump)
   }
+}
+
+function drawPlural(entry, evidence) {
+  const { categories, missingOther, missing, extra, present, locale, key, path } = entry
+  for (const side of ['base', 'head']) get(side + '-value').textContent = '—'
+  if (!categories) {
+    evidence.append(element('p', 'CLDR 46 查表未涵盖此语言标签。', 'muted'))
+    return
+  }
+  const missingNames = [...(missingOther ? ['other'] : []), ...missing]
+  evidence.append(element('p', missingNames.length ? '缺少分支：' + missingNames.join('、') : '预期分支齐全。'))
+  if (extra.length) evidence.append(element('p', '额外分支：' + extra.join('、'), 'muted'))
+  const label = element('label', 'CLDR 46 整数示例')
+  const choices = document.createElement('select')
+  label.htmlFor = choices.id = 'plural-sample'
+  let preferred
+  for (const category of categories) {
+    for (const example of category.examples.filter(value => !value.includes('.'))) {
+      const option = element('option', example + ' → ' + category.name)
+      option.value = category.name
+      choices.append(option)
+      if (missingNames.includes(category.name)) preferred ??= category.name
+    }
+  }
+  const detail = element('p', '', 'muted')
+  function showSample() {
+    const category = choices.value
+    const branch = [...path, ['plural', category]]
+    for (const side of ['base', 'head']) {
+      showValue(get(side + '-value'), stringUnit(catalog(side), locale, key, branch))
+    }
+    detail.textContent = present.includes(category) ? 'Head 有该分支。' : 'Head 缺少该分支。'
+  }
+  if (choices.options.length) {
+    if (preferred) choices.value = preferred
+    choices.addEventListener('change', showSample)
+    evidence.append(label, choices, detail)
+    showSample()
+  }
+  evidence.append(element('p', '数字用于说明 CLDR 分类。实际渲染由应用运行时决定。', 'muted'))
 }
 
 async function loadFile(side, file) {
@@ -355,21 +444,28 @@ headText.addEventListener('input', () => {
 })
 locale.addEventListener('change', run)
 strict.addEventListener('change', run)
-filter.addEventListener('change', drawFindings)
+function changeFilter() {
+  visibleLimit = batchSize
+  activeEntry = undefined
+  drawFindings()
+}
+filter.addEventListener('change', changeFilter)
 for (const button of document.querySelectorAll('.metric-filter')) {
   button.addEventListener('click', () => {
     filter.value = button.dataset.filter
-    drawFindings()
+    changeFilter()
   })
 }
-get('export').addEventListener('click', () => {
-  if (!exportedJson) return
+function download(text, format, contentType) {
+  if (!text) return
   const link = document.createElement('a')
-  const url = URL.createObjectURL(new Blob([exportedJson + '\n'], { type: 'application/json' }))
+  const url = URL.createObjectURL(new Blob([text + '\n'], { type: contentType }))
   link.href = url
-  link.download = 'xcstrings-delta.json'
+  link.download = 'xcstrings-delta.' + format
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-})
+}
+get('export').addEventListener('click', () => download(exportedJson, 'json', 'application/json'))
+get('export-md').addEventListener('click', () => download(exportedMarkdown, 'md', 'text/markdown'))
 
 setExample('errors')

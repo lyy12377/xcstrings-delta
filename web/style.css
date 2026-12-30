@@ -64,6 +64,8 @@ dd { margin: 3px 0 0; color: var(--quiet); font-family: ui-monospace, monospace;
 #evidence p { overflow-wrap: anywhere; }
 .download { border-top: 1px solid var(--line); margin-top: 15px; padding-top: 12px; }
 .download p { margin-bottom: 0; }
+.download button { margin-block-end: 5px; }
+.evidence #plural-sample { display: block; margin-block-start: 5px; }
 #error { margin: 0 0 14px; padding: 12px; background: #fcecea; color: #812d26; border-radius: 7px; overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
 @media (max-width: 1100px) {

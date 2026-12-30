@@ -21,7 +21,8 @@ priv enum Field {
 
 ///|
 priv enum Specifier {
-  Named(String)
+  Named(Int32?, String)
+  CatalogArgument(Int32?)
   Conversion(Int32?, Field, Field, String, String)
 }
 
@@ -121,7 +122,10 @@ fn canonical(length : String, conv : String) -> String raise Failure {
 }
 
 ///|
-fn Cursor::specifier(c : Cursor) -> Specifier raise Failure {
+fn Cursor::specifier(
+  c : Cursor,
+  catalog~ : Bool = false,
+) -> Specifier raise Failure {
   let position = c.position(star=false)
   if c.eat("#@") {
     let start = c.i
@@ -133,9 +137,21 @@ fn Cursor::specifier(c : Cursor) -> Specifier raise Failure {
     }
     let name = c.s[start:c.i].to_owned()
     c.i += 1
-    return Named(name)
+    return Named(position, name)
   }
   if c.s[c.i:].has_prefix("arg") {
+    if catalog {
+      c.i += 3
+      if c.i < c.s.length() {
+        let next = c.s[c.i]
+        guard !((next >= 'a' && next <= 'z') ||
+          (next >= 'A' && next <= 'Z') ||
+          next == '_') else {
+          raise Unsupported("ambiguous catalog substitution argument")
+        }
+      }
+      return CatalogArgument(position)
+    }
     raise Unsupported("catalog substitution argument")
   }
   // Do not interpret prose like "100% done" as a space-flag directive.
@@ -233,12 +249,13 @@ fn resolve(s : String) -> Map[Int32, String] raise Failure {
       raise Invalid("bare percent")
     }
     match c.specifier() {
-      Named(name) => {
+      Named(_, name) => {
         if name.is_empty() {
           raise Invalid("empty substitution name")
         }
         raise Unsupported("named substitution")
       }
+      CatalogArgument(_) => raise Unsupported("catalog substitution argument")
       Conversion(position, width, precision, raw, kind) => {
         match width {
           Dynamic(p) => r.bind(Width(p))

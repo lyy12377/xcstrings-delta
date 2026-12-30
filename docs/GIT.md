@@ -17,7 +17,7 @@ node _build/js/debug/build/cmd/main/main.js check --project ./App --locale fr
 | `--staged` | HEAD，尚无提交时为 EMPTY | INDEX，即已暂存内容 |
 | `check --project DIR` | 无 | 目录当前内容，包括未跟踪及未暂存文件 |
 
-只在 Git 模式使用 `--repo DIR`。默认从当前目录向上查找，并比较仓库全树。每种模式都需要至少一个 `--locale`，可选 `--format text|json|json-v2`。文件参数、目录模式、提交模式与暂存模式互斥。没有独立的工作区 diff。浅克隆应预先准备所需历史和对象。缺少共同祖先时检查失败。
+只在 Git 模式使用 `--repo DIR`。默认从当前目录向上查找，并比较仓库全树。每种模式都需要至少一个 `--locale`，可选 `--format text|json|json-v2|markdown`。文件参数、目录模式、提交模式与暂存模式互斥。没有独立的工作区 diff。浅克隆应预先准备所需历史和对象。缺少共同祖先时检查失败。
 
 ## 读取和配对
 

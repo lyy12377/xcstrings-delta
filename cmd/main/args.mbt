@@ -5,8 +5,9 @@ let usage =
   #|  diff BASE HEAD
   #|  diff --base REF [--head REF] [--merge-base] [--repo DIR]
   #|  diff --staged [--repo DIR]
-  #|All modes require --locale TAG [--locale TAG ...] [--format text|json|json-v2]
-  #|Diff with text or json-v2 may add --fail-on coverage-loss.
+  #|All modes require --locale TAG [--locale TAG ...] [--format text|json|json-v2|markdown]
+  #|Diff with text, json-v2 or markdown may add --fail-on coverage-loss.
+  #|Use --source-policy key-candidate with json-v2 or markdown to report candidate keys.
   #|Exit 0 pass, 1 blocking errors, 2 invalid input. Requires Node 22.3+.
 
 ///|
@@ -22,6 +23,7 @@ priv struct Args {
   tags : Array[String]
   format : String
   strict : Bool
+  key_candidate : Bool
 }
 
 ///|
@@ -45,6 +47,7 @@ fn parse_args(args : Array[String]) -> Args raise @delta.InputError {
       | "--project"
       | "--locale"
       | "--format"
+      | "--source-policy"
       | "--fail-on" => {
         guard i < args.length() &&
           !args[i].has_prefix("-") &&
@@ -71,10 +74,20 @@ fn parse_args(args : Array[String]) -> Args raise @delta.InputError {
     raise @delta.Invalid("Supply --locale TAG\n" + usage)
   }
   let format = opts.remove_and_get("--format").unwrap_or("text")
-  guard format == "text" || format == "json" || format == "json-v2" else {
-    raise @delta.Invalid("Expected --format text|json|json-v2")
+  guard format is ("text" | "json" | "json-v2" | "markdown") else {
+    raise @delta.Invalid("Expected --format text|json|json-v2|markdown")
   }
   let check = args[0] == "check"
+  let source_policy = opts.remove_and_get("--source-policy")
+  guard source_policy is None || source_policy == Some("key-candidate") else {
+    raise @delta.Invalid("Expected --source-policy key-candidate")
+  }
+  let key_candidate = source_policy is Some(_)
+  if key_candidate && !(format is ("json-v2" | "markdown")) {
+    raise @delta.Invalid(
+      "--source-policy key-candidate requires json-v2 or markdown",
+    )
+  }
   let fail_on = opts.remove_and_get("--fail-on")
   guard fail_on is None || fail_on == Some("coverage-loss") else {
     raise @delta.Invalid("Expected --fail-on coverage-loss")
@@ -82,7 +95,7 @@ fn parse_args(args : Array[String]) -> Args raise @delta.InputError {
   let strict = fail_on is Some(_)
   if strict && (check || format == "json") {
     raise @delta.Invalid(
-      "--fail-on coverage-loss requires diff with text or json-v2",
+      "--fail-on coverage-loss requires diff with text, json-v2 or markdown",
     )
   }
   let staged = opts.contains("--staged")
@@ -119,5 +132,5 @@ fn parse_args(args : Array[String]) -> Args raise @delta.InputError {
       staged,
     )
   }
-  { mode, tags, format, strict, }
+  { mode, tags, format, strict, key_candidate, }
 }

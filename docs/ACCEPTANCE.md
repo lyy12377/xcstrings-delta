@@ -12,4 +12,4 @@
 | 6 · 可运行示例 | `moon run examples/basic` 在默认和 JS 后端运行。[`fixtures/coverage`](../fixtures/coverage/) 展示零参数错误但覆盖退化。 |
 | 7 · 核心测试 | `moon test`、`moon test --target js`、`node scripts/coverage-integration.mjs`、`npm --prefix web test`。结果见 [验证记录](VALIDATION.md)。 |
 | 8 · Mooncakes | **待作者发布**。候选 `lyy12377/xcstrings_delta@0.3.0`。通过 `moon package --list` 和 `python scripts/consumer.py` 生成并独立消费实际 ZIP。 |
-| 9 · 许可证 | [MIT](../LICENSE) 保留版权。核心只依赖 MoonBit 标准库。Studio 测试依赖和示例来源见 [README](../README.md#参考资料与许可证)。 |
+| 9 · 许可证 | [MIT](../LICENSE) 保留版权。核心只依赖 MoonBit 标准库。随包附带 [Unicode-3.0](UNICODE-LICENSE.txt)。Studio 测试依赖和示例来源见 [README](../README.md#参考资料与许可证)。 |

@@ -9,13 +9,13 @@ import {
 // Values
 pub fn aggregate(String, String?, String?, Options, Array[CatalogReport]) -> ProjectReport raise InputError
 
-pub fn aggregate_analysis(String, String?, String?, Options, Array[CatalogAnalysis], fail_on_coverage_loss? : Bool) -> ProjectAnalysis raise InputError
+pub fn aggregate_analysis(String, String?, String?, Options, Array[CatalogAnalysis], fail_on_coverage_loss? : Bool, key_candidate? : Bool) -> ProjectAnalysis raise InputError
 
-pub fn analyze(String, Options) -> Analysis raise InputError
+pub fn analyze(String, Options, key_candidate? : Bool) -> Analysis raise InputError
 
-pub fn analyze_diff(String, String, Options, fail_on_coverage_loss? : Bool) -> Analysis raise InputError
+pub fn analyze_diff(String, String, Options, fail_on_coverage_loss? : Bool, key_candidate? : Bool) -> Analysis raise InputError
 
-pub fn analyze_one_sided(String, Options, deleted~ : Bool, fail_on_coverage_loss? : Bool) -> Analysis raise InputError
+pub fn analyze_one_sided(String, Options, deleted~ : Bool, fail_on_coverage_loss? : Bool, key_candidate? : Bool) -> Analysis raise InputError
 
 pub fn check(String, Options) -> Report raise InputError
 
@@ -37,10 +37,15 @@ pub(all) suberror InputError {
 pub struct Analysis {
   report : Report
   coverage : Coverage
+  plurals : Array[PluralGroup]
+  substitutions : Array[SubstitutionFinding]
+  candidates : Array[CandidateCheck]
+  key_candidate : Bool
   fail_on_coverage_loss : Bool
 }
 pub fn Analysis::blocks(Self) -> Bool
 pub fn Analysis::render_json(Self) -> String
+pub fn Analysis::render_markdown(Self) -> String
 pub fn Analysis::render_text(Self) -> String
 
 pub struct ArgumentSlot {
@@ -48,6 +53,14 @@ pub struct ArgumentSlot {
   kind : String
 }
 pub impl @json.ToJson for ArgumentSlot
+
+pub struct CandidateCheck {
+  side : String
+  key : String
+  locale : String
+  evidence : CheckEvidence
+}
+pub impl @json.ToJson for CandidateCheck
 
 pub(all) struct CatalogAnalysis {
   change : String
@@ -128,14 +141,34 @@ pub(all) struct Options {
   locales : Array[String]
 }
 
+pub struct PluralCategory {
+  name : String
+  examples : Array[String]
+}
+pub impl @json.ToJson for PluralCategory
+
+pub struct PluralGroup {
+  key : String
+  locale : String
+  path : Array[(String, String)]
+  present : Array[String]
+  categories : Array[PluralCategory]?
+  missing_other : Bool
+  missing : Array[String]
+  extra : Array[String]
+}
+pub impl @json.ToJson for PluralGroup
+
 pub struct ProjectAnalysis {
   report : ProjectReport
   coverage : Coverage
   catalogs : Array[CatalogAnalysis]
   fail_on_coverage_loss : Bool
+  key_candidate : Bool
 }
 pub fn ProjectAnalysis::blocks(Self) -> Bool
 pub fn ProjectAnalysis::render_json(Self) -> String
+pub fn ProjectAnalysis::render_markdown(Self) -> String
 pub fn ProjectAnalysis::render_text(Self) -> String
 
 pub struct ProjectReport {
@@ -171,6 +204,21 @@ pub struct Skip {
   path : Array[(String, String)]
   reason : String
 }
+
+pub struct SubstitutionFinding {
+  side : String
+  key : String
+  locale : String
+  path : Array[(String, String)]
+  rule : String
+  severity : String
+  name : String
+  reason : String
+  offsets : Array[Int32]
+  index : Int32?
+  kind : String?
+}
+pub impl @json.ToJson for SubstitutionFinding
 
 pub struct Summary {
   current_errors : Int32

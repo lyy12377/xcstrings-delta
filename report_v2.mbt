@@ -12,6 +12,7 @@ pub struct ProjectAnalysis {
   coverage : Coverage
   catalogs : Array[CatalogAnalysis]
   fail_on_coverage_loss : Bool
+  key_candidate : Bool
 }
 
 ///|
@@ -38,16 +39,27 @@ pub fn aggregate_analysis(
   options : Options,
   catalogs : Array[CatalogAnalysis],
   fail_on_coverage_loss~ : Bool = false,
+  key_candidate~ : Bool = false,
 ) -> ProjectAnalysis raise InputError {
+  guard mode is ("project-check" | "git-diff" | "git-staged") else {
+    raise Invalid("Unsupported project analysis mode")
+  }
   guard mode != "project-check" || !fail_on_coverage_loss else {
     raise Invalid("coverage-loss policy requires a diff")
   }
   let sorted = catalogs.copy()
   sorted.sort_by(catalog_paths)
   let checks = []
+  let catalog_mode = if mode == "project-check" { "check" } else { "diff" }
   for file in sorted {
+    guard file.analysis.report.mode == catalog_mode else {
+      raise Invalid("Mismatched project analysis mode")
+    }
     guard file.analysis.fail_on_coverage_loss == fail_on_coverage_loss else {
       raise Invalid("Mismatched project coverage policy")
+    }
+    guard file.analysis.key_candidate == key_candidate else {
+      raise Invalid("Mismatched project source policy")
     }
     for check in file.analysis.coverage.checks {
       checks.push({ ..check, resource: file.resource(), })
@@ -70,6 +82,7 @@ pub fn aggregate_analysis(
     coverage: summarize_coverage(checks, mode != "project-check"),
     catalogs: sorted,
     fail_on_coverage_loss,
+    key_candidate,
   }
 }
 
@@ -249,6 +262,17 @@ fn analysis_json(self : Analysis, resource : String?) -> Json {
     @json.null
   }
   fields["rulesVersion"] = @json.to_json("argument_signature/1")
+  fields["pluralDataVersion"] = @json.to_json("CLDR 46")
+  fields["plurals"] = @json.to_json(self.plurals)
+  fields["substitutions"] = @json.to_json(self.substitutions)
+  fields["sourcePolicy"] = @json.to_json(
+    if self.key_candidate {
+      "key-candidate"
+    } else {
+      "explicit"
+    },
+  )
+  fields["candidates"] = @json.to_json(self.candidates)
   fields["coverage"] = coverage_json(
     self.coverage,
     self.report.source_language,
@@ -275,6 +299,13 @@ pub fn ProjectAnalysis::render_json(self : ProjectAnalysis) -> String {
   }
   fields["schemaVersion"] = @json.to_json(2)
   fields["rulesVersion"] = @json.to_json("argument_signature/1")
+  fields["sourcePolicy"] = @json.to_json(
+    if self.key_candidate {
+      "key-candidate"
+    } else {
+      "explicit"
+    },
+  )
   fields["coverage"] = Json::object(coverage_totals(self.coverage))
   fields["decision"] = decision(
     self.report.summary.blocking_errors,

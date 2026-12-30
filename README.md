@@ -107,15 +107,15 @@ node web/build.mjs
 python -m http.server 8000 --bind 127.0.0.1 --directory _build/studio
 ```
 
-打开 [http://127.0.0.1:8000](http://127.0.0.1:8000)。默认展示错误数 `3 → 3` 和阻断数 `2`。切换到「零错误也可能失去检查」，勾选「阻断覆盖退化」，然后把 Head 编辑器中的 `%.2Q` 改回 `%lld` 并重新检查。页面只在内存读取用户文件，报告可由浏览器下载。Studio 使用 MoonBit JS 构建与 CLI 共用分析和门禁。
+打开 [http://127.0.0.1:8000](http://127.0.0.1:8000)。默认展示错误数 `3 → 3` 和阻断数 `2`。切换到「零错误也可能失去检查」，勾选「阻断覆盖退化」，然后把 Head 编辑器中的 `%.2Q` 改回 `%lld` 并重新检查。「俄语缺少复数分支」可以用整数 1、2、5 对照 `one`、`few`、`many`。页面只在内存读取用户文件，可导出 JSON 或 Markdown。Studio 的 MoonBit JS 构建与 CLI 共用分析和门禁。
 
 ## 命令行使用方式
 
 ### 基本语法
 
 ```text
-check FILE     --locale TAG [--locale TAG ...] [--format text|json|json-v2]
-diff BASE HEAD --locale TAG [--locale TAG ...] [--format text|json|json-v2] [--fail-on coverage-loss]
+check FILE     --locale TAG [--locale TAG ...] [--format text|json|json-v2|markdown]
+diff BASE HEAD --locale TAG [--locale TAG ...] [--format text|json|json-v2|markdown] [--fail-on coverage-loss]
 ```
 
 参数说明：
@@ -125,7 +125,8 @@ diff BASE HEAD --locale TAG [--locale TAG ...] [--format text|json|json-v2] [--f
 - `HEAD`：需要检查的新版文件。
 - `--locale`：指定目标语言，支持同时检查多种语言。
 - `--format` 默认为 `text`。`json` 保留 v1 契约。`json-v2` 提供逐项覆盖记录和独立门禁结果。
-- `--fail-on coverage-loss` 适用于文件和 Git diff 的 text 或 JSON v2 输出。和 check 或 JSON v1 组合返回退出码 2。
+- `--fail-on coverage-loss` 适用于文件和 Git diff 的 text、JSON v2 或 Markdown 输出。和 check 或 JSON v1 组合返回退出码 2。
+- `--source-policy key-candidate` 在 JSON v2 和 Markdown 中单列可能作为源文案的参数化键。正式覆盖和门禁沿用显式源。
 
 使用时需要注意：
 
@@ -192,6 +193,7 @@ JSON 模式下，标准输出只包含一个报告对象。如果输入文件无
 | 格式化参数 | 检查对象、整数、浮点、字符、字符串及指针参数，支持位置编号、静态和动态宽度与精度。见[支持表](docs/FORMAT_PARSER.md) |
 | 翻译状态 | 空值或纯空白内容报告为 `empty_value`；缺少翻译状态或状态不是 `translated` 时报告为 `review_state`。两者均为警告 |
 | 跳过的检查项 | 源文案缺失、分支无法匹配、空值、复杂格式或未知变体会记录在 `skips` 中，不使用字符串键名代替源文案 |
+| 增强诊断 | JSON v2 和 Markdown 可检查已有复数节点的 CLDR 分类、命名替换的静态绑定，并报告显式启用的候选源。 |
 
 ### 已知限制
 
@@ -199,10 +201,10 @@ XCStrings Delta 主要针对国际化资源的静态结构和格式进行检查�
 
 - 缺少直接翻译记录不一定意味着应用运行时会出现错误。
 - 不判断翻译内容在语义上是否准确。
-- 不验证所有语言的复数规则及替换引用关系。
+- 复数类别仅支持精确匹配的 `en`、`zh-Hans`、`ja`、`ru`、`pl`、`ar`。命名替换支持单层静态绑定，嵌套或不明确的绑定保留未验证。结论未在 macOS/Xcode 和 Foundation 运行时对照。
 - 不自动推断字符串键的重命名关系。
 - 不执行自动翻译、文件修复、签出或暂存操作。
-- 暂未进行 Xcode 运行时验证。
+- Studio 的本地文件读取上限为每份 32 MiB。报告提供结构路径，编辑器可定位只出现一次的目标 JSON 字符串。
 
 ## 在 MoonBit 项目中使用
 
@@ -290,3 +292,5 @@ CotEditor 和 Pearcleaner 的公开资源文件仅用于外部回归测试，仓
 项目依赖的 [MoonBit 标准库](https://github.com/moonbitlang/core) 采用 Apache-2.0 许可证。
 
 Studio 使用原生 HTML、CSS 和 JavaScript，无第三方前端资产。浏览器自动化的开发依赖 [Playwright Core](https://github.com/microsoft/playwright/blob/main/LICENSE) 采用 Apache-2.0 许可证，位于库包之外。
+
+复数示例表来自 [Unicode CLDR 46](https://github.com/unicode-org/cldr/blob/release-46/common/supplemental/plurals.xml)。随源码和归档附带 [Unicode-3.0 许可](docs/UNICODE-LICENSE.txt)。

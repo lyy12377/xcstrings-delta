@@ -24,43 +24,19 @@ fn compare_args(
     }
     Ok(args) => args
   }
-  let start = scan.issues.length()
-  for n, kind in expected {
-    match actual.get(n) {
-      None =>
-        scan.emit(
-          loc,
-          "argument_missing",
-          "Missing %\{kind}",
-          index=Some(n),
-          expected=Some(kind),
-        )
-      Some(other) =>
-        if kind != other {
-          scan.emit(
-            loc,
-            "argument_type",
-            "Expected %\{kind}, found %\{other}",
-            index=Some(n),
-            expected=Some(kind),
-            actual=Some(other),
-          )
-        }
-    }
-  }
-  for n, kind in actual {
-    if !expected.contains(n) {
-      scan.emit(
-        loc,
-        "argument_extra",
-        "Unexpected %\{kind}",
-        index=Some(n),
-        actual=Some(kind),
-      )
-    }
+  let differences = compare_signatures(expected, actual)
+  for change in differences {
+    scan.emit(
+      loc,
+      change.rule,
+      change.message,
+      index=Some(change.index),
+      expected=change.expected,
+      actual=change.actual,
+    )
   }
   scan.checks[loc] = {
-    state: if scan.issues.length() == start {
+    state: if differences.is_empty() {
       "checked_pass"
     } else {
       "checked_fail"
@@ -70,4 +46,55 @@ fn compare_args(
     expected: Some(signature(expected)),
     actual: Some(signature(actual)),
   }
+}
+
+///|
+priv struct SignatureDifference {
+  rule : String
+  message : String
+  index : Int32
+  expected : String?
+  actual : String?
+}
+
+///|
+fn compare_signatures(
+  expected : Map[Int32, String],
+  actual : Map[Int32, String],
+) -> Array[SignatureDifference] {
+  let changes = []
+  for index, kind in expected {
+    match actual.get(index) {
+      None =>
+        changes.push({
+          rule: "argument_missing",
+          message: "Missing %\{kind}",
+          index,
+          expected: Some(kind),
+          actual: None,
+        })
+      Some(other) =>
+        if other != kind {
+          changes.push({
+            rule: "argument_type",
+            message: "Expected %\{kind}, found %\{other}",
+            index,
+            expected: Some(kind),
+            actual: Some(other),
+          })
+        }
+    }
+  }
+  for index, kind in actual {
+    if !expected.contains(index) {
+      changes.push({
+        rule: "argument_extra",
+        message: "Unexpected %\{kind}",
+        index,
+        expected: None,
+        actual: Some(kind),
+      })
+    }
+  }
+  changes
 }

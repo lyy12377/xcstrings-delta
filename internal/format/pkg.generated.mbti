@@ -2,11 +2,20 @@
 package "lyy12377/xcstrings_delta/internal/format"
 
 // Values
+pub fn catalog_kind(String) -> String?
+
+pub fn catalog_tokens(String) -> Result[Array[CatalogToken], String]
+
 pub fn scan(String) -> Result[Map[Int32, String], String]
 
 // Errors
 
 // Types and methods
+pub enum CatalogToken {
+  Reference(Int32, Int32?, String)
+  SubstitutionArgument(Int32, Int32?)
+  Slot(Int32, Int32?, String)
+}
 
 // Type aliases
 
