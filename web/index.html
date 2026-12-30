@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>XCStrings Delta Studio</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap brand"><span class="mark" aria-hidden="true">Δ</span><h1>XCStrings Delta <span>Studio</span></h1></div>
+  </header>
+  <main class="wrap">
+    <section class="controls" aria-label="分析设置">
+      <div class="field">
+        <label for="example">内置案例</label>
+        <select id="example">
+          <option value="errors">错误总数相同，新增 2 项</option>
+          <option value="coverage">零错误也可能失去检查</option>
+          <option value="local" disabled>本地文件</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="base-file">Base 文件</label>
+        <input type="file" id="base-file" accept=".xcstrings,.json">
+        <span id="base-name" class="filename"></span>
+      </div>
+      <div class="field">
+        <label for="head-file">Head 文件</label>
+        <input type="file" id="head-file" accept=".xcstrings,.json">
+        <span id="head-name" class="filename"></span>
+      </div>
+      <div class="field">
+        <label for="locale">目标语言</label>
+        <input id="locale" list="locales" autocomplete="off" value="zh-Hans" spellcheck="false">
+        <datalist id="locales"></datalist>
+      </div>
+      <label class="toggle"><input type="checkbox" id="strict"> 阻断覆盖退化</label>
+    </section>
+
+    <section class="metrics" aria-label="分析结果">
+      <div class="metric decision" id="decision"><span>门禁决策</span><strong id="gate">分析中</strong><small id="gate-detail"></small></div>
+      <button type="button" class="metric metric-filter" data-filter="errors"><span>错误 Base → Head</span><strong id="error-count">—</strong></button>
+      <button type="button" class="metric metric-filter" data-filter="blocking"><span>阻断项</span><strong id="blocking-count">—</strong></button>
+      <button type="button" class="metric metric-filter" data-filter="lost"><span>失去检查</span><strong id="lost-count">—</strong></button>
+      <button type="button" class="metric metric-filter" data-filter="gained"><span>恢复检查</span><strong id="gained-count">—</strong></button>
+    </section>
+    <p id="error" role="alert" hidden></p>
+
+    <div class="review">
+      <section class="panel findings">
+        <div class="panel-heading"><h2>检查发现</h2></div>
+        <div class="filters">
+          <label for="filter">筛选</label>
+          <select id="filter">
+            <option value="attention">优先审查</option>
+            <option value="all">全部结果</option>
+            <option value="errors">当前错误</option>
+            <option value="blocking">阻断项</option>
+            <option value="lost">失去检查</option>
+            <option value="gained">恢复检查</option>
+          </select>
+        </div>
+        <p id="finding-count" class="muted" aria-live="polite"></p>
+        <ul id="findings"></ul>
+      </section>
+      <section class="panel detail">
+        <div class="panel-heading"><h2 id="detail-title">文案差异</h2></div>
+        <p id="detail-path" class="muted"></p>
+        <div class="versions">
+          <div class="version"><h3>Base</h3><pre id="base-value"></pre></div>
+          <div class="version"><h3>Head</h3><pre id="head-value"></pre></div>
+        </div>
+        <div class="editor">
+          <label for="head-text">Head JSON 内存副本</label>
+          <textarea id="head-text" rows="9" spellcheck="false" aria-describedby="file-note"></textarea>
+          <p id="file-note" class="muted">本地文件只读。编辑内容随页面关闭清除。</p>
+          <div class="actions">
+            <button type="button" id="analyze" class="primary">重新检查</button>
+            <button type="button" id="cancel" hidden>取消</button>
+            <button type="button" id="undo">还原 Head</button>
+            <button type="button" id="reset">重置示例</button>
+          </div>
+        </div>
+      </section>
+      <section class="panel evidence">
+        <div class="panel-heading"><h2>判断依据</h2></div>
+        <div id="evidence"></div>
+        <div class="download">
+          <button type="button" id="export" disabled>导出 JSON 报告</button>
+          <p class="muted">报告可能包含敏感键名。</p>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

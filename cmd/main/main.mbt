@@ -1,18 +1,23 @@
 ///|
 fn execute(args : Args) -> Unit raise @delta.InputError {
   let options : @delta.Options = { locales: args.tags, }
-  let project : @delta.ProjectReport = match args.mode {
+  let project : @delta.ProjectAnalysis = match args.mode {
     Single(files) => {
       let r = if files.length() == 1 {
-        @delta.check(read(files[0], "head"), options)
+        @delta.analyze(read(files[0], "head"), options)
       } else {
-        @delta.diff(read(files[0], "base"), read(files[1], "head"), options)
+        @delta.analyze_diff(
+          read(files[0], "base"),
+          read(files[1], "head"),
+          options,
+          fail_on_coverage_loss=args.strict,
+        )
       }
       println(
-        if args.json {
-          @delta.render_json(r)
-        } else {
-          @delta.render_text(r)
+        match args.format {
+          "json" => @delta.render_json(r.report)
+          "json-v2" => r.render_json()
+          _ => r.render_text()
         },
       )
       if r.blocks() {
@@ -27,18 +32,18 @@ fn execute(args : Args) -> Unit raise @delta.InputError {
         if name.is_empty() {
           continue
         }
-        let report = @delta.check(read(root + "/" + name, "head"), options) catch {
+        let analysis = @delta.analyze(read(root + "/" + name, "head"), options) catch {
           @delta.Invalid(m) =>
             raise @delta.Invalid(@json.to_json(name).stringify() + ": " + m)
         }
-        reports.push(@delta.CatalogReport::{
+        reports.push(@delta.CatalogAnalysis::{
           change: "checked",
           base_path: None,
           head_path: Some(name),
-          report,
+          analysis,
         })
       }
-      @delta.aggregate("project-check", None, None, options, reports)
+      @delta.aggregate_analysis("project-check", None, None, options, reports)
     }
     Git(repo, base, head, merge, staged) => {
       let fields = payload(snapshots(repo, base, head, merge, staged))
@@ -50,9 +55,9 @@ fn execute(args : Args) -> Unit raise @delta.InputError {
       }
       let reports = []
       for c in changes(fields) {
-        reports.push(inspect_change(repo, c, options))
+        reports.push(inspect_change(repo, c, options, args.strict))
       }
-      @delta.aggregate(
+      @delta.aggregate_analysis(
         if staged {
           "git-staged"
         } else {
@@ -62,11 +67,18 @@ fn execute(args : Args) -> Unit raise @delta.InputError {
         Some(fields[1]),
         options,
         reports,
+        fail_on_coverage_loss=args.strict,
       )
     }
   }
-  println(project.render(json=args.json))
-  if project.summary.blocking_errors > 0 {
+  println(
+    match args.format {
+      "json" => project.report.render(json=true)
+      "json-v2" => project.render_json()
+      _ => project.render_text()
+    },
+  )
+  if project.blocks() {
     set_exit(1)
   }
 }

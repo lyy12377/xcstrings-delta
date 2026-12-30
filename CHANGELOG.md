@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.3.0（候选）
+
+- 跟踪逐叶子的参数检查覆盖及迁移，包括通过后变得不可验证。
+- 添加 JSON v2、增强库接口、可选 diff 覆盖门禁，以及文件、目录和 Git 集成验证。
+- 添加同核本地 Studio，支持内置示例、本地文件、内存编辑、严格门禁及 JSON 导出。
+- 增加 moonc 最低版本检查，从模块元数据生成并验证独立消费包。
+
 ## 0.2.0
 
 - Compare committed Git snapshots, a merge base or the staged index, including the first commit. Scan a directory with `check --project`. See [project reports](docs/GIT.md).

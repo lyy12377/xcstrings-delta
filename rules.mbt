@@ -2,7 +2,28 @@
 priv struct Scan {
   issues : Array[Issue]
   skips : Array[Skip]
-  comparable : Map[Location, Bool]
+  checks : Map[Location, CheckEvidence]
+}
+
+///|
+fn Scan::unverified(
+  self : Scan,
+  loc : Location,
+  reason : String,
+  source : Bool,
+) -> Unit {
+  self.skip(loc, reason)
+  self.checks[loc] = {
+    state: "unverified",
+    reason: Some(reason),
+    source: if source {
+      "explicit"
+    } else {
+      "unknown"
+    },
+    expected: None,
+    actual: None,
+  }
 }
 
 ///|
@@ -62,6 +83,7 @@ fn inspect_leaf(
   leaf : Leaf,
   source : Tree?,
 ) -> Unit {
+  let original = source.bind(tree => tree.leaves.get(loc.path))
   if leaf.state != Some("translated") {
     scan.emit(
       loc,
@@ -73,27 +95,27 @@ fn inspect_leaf(
   }
   if leaf.value.iter().all(Char::is_whitespace) {
     scan.emit(loc, "empty_value", "Blank translation", warning=true)
-    scan.skip(loc, "blank target")
+    scan.unverified(loc, "blank target", original is Some(_))
     return
   }
-  guard source is Some(tree) else {
-    scan.skip(loc, "no explicit source")
+  guard source is Some(_) else {
+    scan.unverified(loc, "no explicit source", false)
     return
   }
-  guard tree.leaves.get(loc.path) is Some(original) else {
-    scan.skip(loc, "no matching source branch")
+  guard original is Some(original) else {
+    scan.unverified(loc, "no matching source branch", false)
     return
   }
   if original.value.iter().all(Char::is_whitespace) {
-    scan.skip(loc, "blank source")
+    scan.unverified(loc, "blank source", true)
     return
   }
   compare_args(scan, loc, original.value, leaf.value)
 }
 
 ///|
-fn analyze(catalog : Catalog, tags : Array[String], side : String) -> Scan {
-  let scan = Scan::{ issues: [], skips: [], comparable: Map([]), }
+fn scan_catalog(catalog : Catalog, tags : Array[String], side : String) -> Scan {
+  let scan = Scan::{ issues: [], skips: [], checks: Map([]), }
   for key, entry in catalog.entries {
     if entry.excluded is Some(_) {
       continue

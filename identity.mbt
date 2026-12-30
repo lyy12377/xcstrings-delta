@@ -22,29 +22,42 @@ fn Issue::identity(i : Issue) -> Identity {
 
 ///|
 fn retirement(i : Issue, head : Catalog, after : Scan) -> String? {
-  guard head.entries.get(i.key) is Some(entry) else {
+  let loc : Location = {
+    side: "head",
+    key: i.key,
+    locale: i.locale,
+    path: i.path,
+  }
+  if unavailable(head, loc, locale_rule=i.rule == "missing_locale")
+    is Some(reason) {
+    return Some(reason)
+  }
+  if i.arg_index is Some(_) && !executed(after.checks.get(loc)) {
+    return Some("argument check unavailable")
+  }
+  None
+}
+
+///|
+fn unavailable(
+  catalog : Catalog,
+  loc : Location,
+  locale_rule~ : Bool = false,
+) -> String? {
+  guard catalog.entries.get(loc.key) is Some(entry) else {
     return Some("key removed")
   }
   if entry.excluded is Some(reason) {
     return Some(reason)
   }
-  if i.rule == "missing_locale" {
+  if locale_rule {
     return None
   }
-  if !entry.records.contains(i.locale) {
+  guard entry.records.get(loc.locale) is Some(tree) else {
     return Some("locale removed")
   }
-  if !entry.records[i.locale].leaves.contains(i.path) {
+  if !tree.leaves.contains(loc.path) {
     return Some("branch removed")
-  }
-  if i.arg_index is Some(_) &&
-    !after.comparable.contains({
-      side: "head",
-      key: i.key,
-      locale: i.locale,
-      path: i.path,
-    }) {
-    return Some("argument check unavailable")
   }
   None
 }
@@ -69,5 +82,5 @@ fn compare_scans(before : Scan, after : Scan, head : Catalog) -> Scan {
     let status = if reason is None { "resolved" } else { "retired" }
     issues.push(Issue::{ ..i, status, reason, })
   }
-  { issues, skips: before.skips + after.skips, comparable: after.comparable, }
+  { ..after, issues, skips: before.skips + after.skips, }
 }

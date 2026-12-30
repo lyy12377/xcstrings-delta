@@ -17,7 +17,7 @@ node _build/js/debug/build/cmd/main/main.js check --project ./App --locale fr
 | `--staged` | HEAD，尚无提交时为 EMPTY | INDEX，即已暂存内容 |
 | `check --project DIR` | 无 | 目录当前内容，包括未跟踪及未暂存文件 |
 
-只在 Git 模式使用 `--repo DIR`。默认从当前目录向上查找，并比较仓库全树。每种模式都需要至少一个 `--locale`，可选 `--format text|json`。文件参数、目录模式、提交模式与暂存模式互斥。没有独立的工作区 diff。浅克隆应预先准备所需历史和对象。缺少共同祖先时检查失败。
+只在 Git 模式使用 `--repo DIR`。默认从当前目录向上查找，并比较仓库全树。每种模式都需要至少一个 `--locale`，可选 `--format text|json|json-v2`。文件参数、目录模式、提交模式与暂存模式互斥。没有独立的工作区 diff。浅克隆应预先准备所需历史和对象。缺少共同祖先时检查失败。
 
 ## 读取和配对
 
@@ -56,3 +56,9 @@ node _build/js/debug/build/cmd/main/main.js check --project ./App --locale fr
 - catalogCount 是本次实际分析的逻辑资源数。skipCount 是各报告 skips 长度之和，包含 diff 两侧，详情保留在各自报告。任一跳过使 partial 为 true。
 - statuses 和 byLocale 包含警告。currentErrors 只统计 current、introduced、existing 的错误，blockingErrors 只统计 current 或 introduced 的错误。
 - 阻断返回 1，否则返回 0。使用错误或读取、Git、解析失败返回 2，标准输出为空。成功生成 JSON 时 stdout 只有一个对象。相对路径和键可能包含敏感信息。
+
+## 项目 JSON v2 与门禁
+
+`--format json-v2` 增加每文件的 [覆盖报告](API.md#增强分析与-json-v2) 和根级 `coverage`、`decision` 汇总。对同一逻辑资源先逐身份计算变化，再汇总文件结果。一处恢复不会抵消其他位置的退化。识别出的重命名在报告中保留 `basePath`、`headPath` 和覆盖记录的原逻辑资源路径。
+
+Git diff 与暂存 diff 可加 `--fail-on coverage-loss`。严格策略的文本报告列出触发位置，JSON v2 在 `decision.coverageReasons` 返回结构化触发位置。目录 check 只报告当前覆盖，不能启用比较门禁。JSON v1 不接受覆盖门禁。

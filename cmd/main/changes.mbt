@@ -84,18 +84,30 @@ fn inspect_change(
   repo : String,
   c : Change,
   options : @delta.Options,
-) -> @delta.CatalogReport raise @delta.InputError {
-  let report = try {
+  strict : Bool,
+) -> @delta.CatalogAnalysis raise @delta.InputError {
+  let analysis = try {
     match c.change {
       "added" | "copied" =>
-        @delta.one_sided(payload(blob(repo, c.after)), options, deleted=false)
+        @delta.analyze_one_sided(
+          payload(blob(repo, c.after)),
+          options,
+          deleted=false,
+          fail_on_coverage_loss=strict,
+        )
       "deleted" =>
-        @delta.one_sided(payload(blob(repo, c.before)), options, deleted=true)
+        @delta.analyze_one_sided(
+          payload(blob(repo, c.before)),
+          options,
+          deleted=true,
+          fail_on_coverage_loss=strict,
+        )
       _ =>
-        @delta.diff(
+        @delta.analyze_diff(
           payload(blob(repo, c.before)),
           payload(blob(repo, c.after)),
           options,
+          fail_on_coverage_loss=strict,
         )
     }
   } catch {
@@ -108,5 +120,5 @@ fn inspect_change(
         m,
       )
   }
-  { change: c.change, base_path: c.old, head_path: c.new_path, report, }
+  { change: c.change, base_path: c.old, head_path: c.new_path, analysis, }
 }

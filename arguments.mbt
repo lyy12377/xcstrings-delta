@@ -8,19 +8,23 @@ fn compare_args(
 ) -> Unit {
   let expected = match @format.scan(source) {
     Err(reason) => {
-      scan.skip(loc, "source: \{reason}")
+      scan.unverified(loc, "source: \{reason}", true)
       return
     }
     Ok(args) => args
   }
   let actual = match @format.scan(target) {
     Err(reason) => {
-      scan.skip(loc, "target: \{reason}")
+      scan.unverified(loc, "target: \{reason}", true)
+      scan.checks[loc] = {
+        ..scan.checks[loc],
+        expected: Some(signature(expected)),
+      }
       return
     }
     Ok(args) => args
   }
-  scan.comparable[loc] = true
+  let start = scan.issues.length()
   for n, kind in expected {
     match actual.get(n) {
       None =>
@@ -54,5 +58,16 @@ fn compare_args(
         actual=Some(kind),
       )
     }
+  }
+  scan.checks[loc] = {
+    state: if scan.issues.length() == start {
+      "checked_pass"
+    } else {
+      "checked_fail"
+    },
+    source: "explicit",
+    reason: None,
+    expected: Some(signature(expected)),
+    actual: Some(signature(actual)),
   }
 }

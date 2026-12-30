@@ -1,11 +1,12 @@
 ///|
 let usage =
-  #|XCStrings Delta 0.2.0
+  #|XCStrings Delta
   #|  check FILE | check --project DIR
   #|  diff BASE HEAD
   #|  diff --base REF [--head REF] [--merge-base] [--repo DIR]
   #|  diff --staged [--repo DIR]
-  #|All modes require --locale TAG [--locale TAG ...] [--format text|json]
+  #|All modes require --locale TAG [--locale TAG ...] [--format text|json|json-v2]
+  #|Diff with text or json-v2 may add --fail-on coverage-loss.
   #|Exit 0 pass, 1 blocking errors, 2 invalid input. Requires Node 22.3+.
 
 ///|
@@ -19,7 +20,8 @@ priv enum Mode {
 priv struct Args {
   mode : Mode
   tags : Array[String]
-  json : Bool
+  format : String
+  strict : Bool
 }
 
 ///|
@@ -37,7 +39,13 @@ fn parse_args(args : Array[String]) -> Args raise @delta.InputError {
     guard !opts.contains(arg) else { raise @delta.Invalid("Duplicate \{arg}") }
     match arg {
       "--staged" | "--merge-base" => opts[arg] = "true"
-      "--base" | "--head" | "--repo" | "--project" | "--locale" | "--format" => {
+      "--base"
+      | "--head"
+      | "--repo"
+      | "--project"
+      | "--locale"
+      | "--format"
+      | "--fail-on" => {
         guard i < args.length() &&
           !args[i].has_prefix("-") &&
           !args[i].is_empty() else {
@@ -63,10 +71,20 @@ fn parse_args(args : Array[String]) -> Args raise @delta.InputError {
     raise @delta.Invalid("Supply --locale TAG\n" + usage)
   }
   let format = opts.remove_and_get("--format").unwrap_or("text")
-  guard format == "text" || format == "json" else {
-    raise @delta.Invalid("Expected --format text|json")
+  guard format == "text" || format == "json" || format == "json-v2" else {
+    raise @delta.Invalid("Expected --format text|json|json-v2")
   }
   let check = args[0] == "check"
+  let fail_on = opts.remove_and_get("--fail-on")
+  guard fail_on is None || fail_on == Some("coverage-loss") else {
+    raise @delta.Invalid("Expected --fail-on coverage-loss")
+  }
+  let strict = fail_on is Some(_)
+  if strict && (check || format == "json") {
+    raise @delta.Invalid(
+      "--fail-on coverage-loss requires diff with text or json-v2",
+    )
+  }
   let staged = opts.contains("--staged")
   let merge = opts.contains("--merge-base")
   let mode : Mode = if !files.is_empty() {
@@ -101,5 +119,5 @@ fn parse_args(args : Array[String]) -> Args raise @delta.InputError {
       staged,
     )
   }
-  { mode, tags, json: format == "json", }
+  { mode, tags, format, strict, }
 }

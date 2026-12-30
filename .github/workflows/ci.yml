@@ -18,6 +18,7 @@ jobs:
           node-version: 24
       - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
       - run: moon version --all
+      - run: node scripts/check-toolchain.mjs
       - run: moon check --deny-warn
       - run: moon build
       - run: moon test
@@ -29,6 +30,10 @@ jobs:
       - run: node scripts/smoke.mjs
       - run: git --version
       - run: node scripts/git-integration.mjs
+      - run: node scripts/coverage-integration.mjs
+      - run: node web/build.mjs
+      - run: npm ci --prefix web --ignore-scripts
+      - run: npm --prefix web test
       - run: moon fmt
       - run: moon info
       - run: git diff --exit-code

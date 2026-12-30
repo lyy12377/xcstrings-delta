@@ -5,10 +5,20 @@ pub fn one_sided(
   options : Options,
   deleted~ : Bool,
 ) -> Report raise InputError {
+  analyze_one_sided(text, options, deleted~).report
+}
+
+///|
+pub fn analyze_one_sided(
+  text : String,
+  options : Options,
+  deleted~ : Bool,
+  fail_on_coverage_loss~ : Bool = false,
+) -> Analysis raise InputError {
   let side = if deleted { "base" } else { "head" }
   let catalog = parse_catalog(text, side)
   let tags = normalize(options, catalog.source)
-  let scan = analyze(catalog, tags, side)
+  let scan = scan_catalog(catalog, tags, side)
   let issues = scan.issues.map(i => {
     if deleted {
       Issue::{ ..i, status: "retired", reason: Some("catalog removed"), }
@@ -16,7 +26,16 @@ pub fn one_sided(
       Issue::{ ..i, status: "introduced", }
     }
   })
-  finish("diff", catalog.source, tags, { ..scan, issues, })
+  let checks = if deleted {
+    coverage(scan.checks, Map([]), Some(catalog), None, diff=true)
+  } else {
+    coverage(Map([]), scan.checks, None, Some(catalog), diff=true)
+  }
+  {
+    report: finish("diff", catalog.source, tags, { ..scan, issues, }),
+    coverage: checks,
+    fail_on_coverage_loss,
+  }
 }
 
 ///|

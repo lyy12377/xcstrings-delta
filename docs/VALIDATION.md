@@ -1,4 +1,16 @@
-# 0.2.0 验证记录
+# 验证记录
+
+## 0.3.0 候选
+
+[九条验收对照](ACCEPTANCE.md)。本地工具链为 Windows x64、moon 0.1.20261218、moonc v1.0.0-rc3+59b6157b9、Node.js 24.22.0、Python 3.9.6、Git 2.54.0.windows.1。
+
+- 原 fixtures 两版各有 3 项错误，比较时新增 2 项阻断。覆盖样例的参数错误为 0，`lost=1`。默认和严格策略的真实进程退出分别为 0 和 1。反向比较 `gained=1`。删除和排除独立统计。
+- `node scripts/coverage-integration.mjs` 测试 v1 与文本兼容、非法输入、严格策略的选项错误、目录以及 Git 提交和暂存。联合案例在两个同键资源中各有一次覆盖退化和恢复，仍然严格阻断。
+- Windows Edge 真实浏览器测试复核两组 CLI 报告、文件选择、语言、键盘、Head 编辑、错误与重置、下载和窄屏。Chrome 是 CI 的默认测试浏览器。
+- 独立消费者从新生成的 ZIP 抽取根包并运行默认和 JS 后端。归档排除 Studio 和浏览器开发依赖。
+- 公开注册表索引 `883b5fd2320e710d8c5cb56433ea52037de0c3f9` 中未找到模块同名记录。作者发布前需再查重。当前候选待作者发布。
+
+## 0.2.0 历史验证
 
 [主 CI](https://github.com/lyy12377/xcstrings-delta/actions/workflows/ci.yml) · [样本断言](../fixtures/expected.json) · [固定版本清单](../scripts/pairs.json)
 

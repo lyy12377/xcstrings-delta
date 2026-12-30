@@ -9,6 +9,14 @@ import {
 // Values
 pub fn aggregate(String, String?, String?, Options, Array[CatalogReport]) -> ProjectReport raise InputError
 
+pub fn aggregate_analysis(String, String?, String?, Options, Array[CatalogAnalysis], fail_on_coverage_loss? : Bool) -> ProjectAnalysis raise InputError
+
+pub fn analyze(String, Options) -> Analysis raise InputError
+
+pub fn analyze_diff(String, String, Options, fail_on_coverage_loss? : Bool) -> Analysis raise InputError
+
+pub fn analyze_one_sided(String, Options, deleted~ : Bool, fail_on_coverage_loss? : Bool) -> Analysis raise InputError
+
 pub fn check(String, Options) -> Report raise InputError
 
 pub fn diff(String, String, Options) -> Report raise InputError
@@ -26,6 +34,28 @@ pub(all) suberror InputError {
 }
 
 // Types and methods
+pub struct Analysis {
+  report : Report
+  coverage : Coverage
+  fail_on_coverage_loss : Bool
+}
+pub fn Analysis::blocks(Self) -> Bool
+pub fn Analysis::render_json(Self) -> String
+pub fn Analysis::render_text(Self) -> String
+
+pub struct ArgumentSlot {
+  index : Int32
+  kind : String
+}
+pub impl @json.ToJson for ArgumentSlot
+
+pub(all) struct CatalogAnalysis {
+  change : String
+  base_path : String?
+  head_path : String?
+  analysis : Analysis
+}
+
 pub(all) struct CatalogReport {
   change : String
   base_path : String?
@@ -33,6 +63,14 @@ pub(all) struct CatalogReport {
   report : Report
 }
 pub impl @json.ToJson for CatalogReport
+
+pub struct CheckEvidence {
+  state : String
+  reason : String?
+  source : String
+  expected : Array[ArgumentSlot]?
+  actual : Array[ArgumentSlot]?
+}
 
 pub struct Counts {
   current_errors : Int32
@@ -44,6 +82,32 @@ pub struct Counts {
   retired : Int32
 }
 pub impl @json.ToJson for Counts
+
+pub struct Coverage {
+  base : CoverageSide?
+  head : CoverageSide
+  transitions : Map[String, Int32]
+  checks : Array[CoverageCheck]
+}
+pub fn Coverage::lost(Self) -> Int32
+
+pub struct CoverageCheck {
+  resource : String?
+  key : String
+  locale : String
+  path : Array[(String, String)]
+  check : String
+  base : CheckEvidence?
+  head : CheckEvidence
+  transition : String
+}
+
+pub struct CoverageSide {
+  checked_pass : Int32
+  checked_fail : Int32
+  unverified : Int32
+  out_of_scope : Int32
+}
 
 pub struct Issue {
   status : String
@@ -63,6 +127,16 @@ pub impl @json.ToJson for Issue
 pub(all) struct Options {
   locales : Array[String]
 }
+
+pub struct ProjectAnalysis {
+  report : ProjectReport
+  coverage : Coverage
+  catalogs : Array[CatalogAnalysis]
+  fail_on_coverage_loss : Bool
+}
+pub fn ProjectAnalysis::blocks(Self) -> Bool
+pub fn ProjectAnalysis::render_json(Self) -> String
+pub fn ProjectAnalysis::render_text(Self) -> String
 
 pub struct ProjectReport {
   mode : String

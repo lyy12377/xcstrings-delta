@@ -9,7 +9,7 @@
 
 A MoonBit library and read-only CLI for detecting new translation gaps and argument mismatches in Xcode string catalogs.
 
-XCStrings Delta 是一个基于 MoonBit 开发的 Xcode 国际化资源检查工具，提供可独立调用的库接口和只读命令行工具。
+XCStrings Delta 为维护 Xcode String Catalog 的开发者和审查者检查新增翻译错误，也可阻断原本能比较的格式参数变得无法验证。
 
 项目提供两种检查方式：
 
@@ -40,7 +40,7 @@ XCStrings Delta 是一个基于 MoonBit 开发的 Xcode 国际化资源检查工
 
 安装以下工具：
 
-- [MoonBit](https://www.moonbitlang.com/download/)
+- [MoonBit](https://www.moonbitlang.com/download/)，用 `moon version --all` 确认 **moonc ≥ 1.0.0-rc3**
 - [Node.js](https://nodejs.org/) 24
 - Git
 
@@ -51,10 +51,13 @@ XCStrings Delta 是一个基于 MoonBit 开发的 Xcode 国际化资源检查工
 ```bash
 git clone https://github.com/lyy12377/xcstrings-delta.git
 cd xcstrings-delta
+moon run examples/basic
 moon build --target js
 ```
 
 以下命令均在项目根目录下执行。
+
+库示例依次打印 `blocking=0`、`blocking=1` 和 `coverage-loss: 1`，示例进程退出 `0`。从仓库运行 CLI 或通过 MoonBit 工作区接入本地包。网上可用版本以作者发布后的 Mooncakes 页面为准。
 
 ### 3. 运行示例
 
@@ -86,13 +89,33 @@ existing error "zh-Hans" "old.gap" [] missing_locale  No direct localization
 retired error "zh-Hans" "retired.title" [] missing_locale  No direct localization (key removed)
 ```
 
+### 4. 检查没有参数错误的覆盖退化
+
+新样例把正确的 `%lld 个文件` 改成当前解析器不支持的 `%.2Q 个文件`。两条命令均返回参数错误 `0`、覆盖退化 `1`。
+
+```bash
+moon run cmd/main --target js -- diff fixtures/coverage/base.xcstrings fixtures/coverage/head.xcstrings --locale zh-Hans --format json-v2
+moon run cmd/main --target js -- diff fixtures/coverage/base.xcstrings fixtures/coverage/head.xcstrings --locale zh-Hans --format json-v2 --fail-on coverage-loss
+```
+
+第一条退出 `0`，`decision.coverageBlocking` 为 `0`。第二条退出 `1`，`decision.coverageBlocking` 为 `1`，`decision.coverageReasons` 给出语言、键、结构路径及未验证原因。将 Head 改回 Base 的写法再比较时，`lost` 为 `0`。
+
+### 5. 打开本地 Studio
+
+```bash
+node web/build.mjs
+python -m http.server 8000 --bind 127.0.0.1 --directory _build/studio
+```
+
+打开 [http://127.0.0.1:8000](http://127.0.0.1:8000)。默认展示错误数 `3 → 3` 和阻断数 `2`。切换到「零错误也可能失去检查」，勾选「阻断覆盖退化」，然后把 Head 编辑器中的 `%.2Q` 改回 `%lld` 并重新检查。页面只在内存读取用户文件，报告可由浏览器下载。Studio 使用 MoonBit JS 构建与 CLI 共用分析和门禁。
+
 ## 命令行使用方式
 
 ### 基本语法
 
 ```text
-check FILE     --locale TAG [--locale TAG ...] [--format text|json]
-diff BASE HEAD --locale TAG [--locale TAG ...] [--format text|json]
+check FILE     --locale TAG [--locale TAG ...] [--format text|json|json-v2]
+diff BASE HEAD --locale TAG [--locale TAG ...] [--format text|json|json-v2] [--fail-on coverage-loss]
 ```
 
 参数说明：
@@ -101,7 +124,8 @@ diff BASE HEAD --locale TAG [--locale TAG ...] [--format text|json]
 - `BASE`：作为比较基准的旧版文件。
 - `HEAD`：需要检查的新版文件。
 - `--locale`：指定目标语言，支持同时检查多种语言。
-- `--format`：指定输出格式，支持 `text` 和 `json`，默认为 `text`。
+- `--format` 默认为 `text`。`json` 保留 v1 契约。`json-v2` 提供逐项覆盖记录和独立门禁结果。
+- `--fail-on coverage-loss` 适用于文件和 Git diff 的 text 或 JSON v2 输出。和 check 或 JSON v1 组合返回退出码 2。
 
 使用时需要注意：
 
@@ -149,7 +173,7 @@ node _build/js/debug/build/cmd/main/main.js check fixtures/head.xcstrings --loca
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 没有需要阻断的错误，但可能仍存在警告、历史错误或跳过的检查项 |
-| `1` | `check` 检测到当前错误，或 `diff` 检测到新增错误 |
+| `1` | `check` 检测到当前错误，`diff` 检测到新增错误，或严格 diff 检测到覆盖退化 |
 | `2` | 命令用法、Git、文件读取、编码、JSON 格式、资源结构或源语言错误 |
 
 JSON 模式下，标准输出只包含一个报告对象。如果输入文件无法处理，标准输出为空，错误信息会写入标准错误。
@@ -158,7 +182,7 @@ JSON 模式下，标准输出只包含一个报告对象。如果输入文件无
 
 ## 检查规则与支持范围
 
-当前版本（0.2.0）支持以下检查规则：
+当前源码支持以下检查规则：
 
 | 检查范围 | 具体说明 |
 | --- | --- |
@@ -217,7 +241,14 @@ moon build --target js
 moon test --target js
 node scripts/smoke.mjs
 node scripts/git-integration.mjs
+node scripts/check-toolchain.mjs
+node scripts/coverage-integration.mjs
 moon run examples/basic
+node web/build.mjs
+npm ci --prefix web --ignore-scripts
+npm --prefix web test
+moon package --list
+python scripts/consumer.py
 ```
 
 项目通过 [GitHub Actions](https://github.com/lyy12377/xcstrings-delta/blob/main/.github/workflows/ci.yml) 在 Ubuntu 和 Windows 环境中执行自动化检查，包括：
@@ -235,7 +266,7 @@ node scripts/regression.mjs
 
 该脚本会联网下载指定版本的公开资源文件，核对检查结果，并在测试结束后清理临时文件。
 
-具体测试方法和复现步骤见 [回归测试文档](https://github.com/lyy12377/xcstrings-delta/blob/main/docs/VALIDATION.md)。
+浏览器测试默认使用已安装的 Chrome。使用 Edge 时设置环境变量 `DELTA_BROWSER=msedge`。打包和启动静态服务需要 Python 3.9 或以上版本。验收对照和历史回归见 [验收索引](docs/ACCEPTANCE.md) 与 [验证记录](docs/VALIDATION.md)。
 
 ## 来源与贡献
 
@@ -257,3 +288,5 @@ CotEditor 和 Pearcleaner 的公开资源文件仅用于外部回归测试，仓
 本项目采用 [MIT License](https://github.com/lyy12377/xcstrings-delta/blob/main/LICENSE)。
 
 项目依赖的 [MoonBit 标准库](https://github.com/moonbitlang/core) 采用 Apache-2.0 许可证。
+
+Studio 使用原生 HTML、CSS 和 JavaScript，无第三方前端资产。浏览器自动化的开发依赖 [Playwright Core](https://github.com/microsoft/playwright/blob/main/LICENSE) 采用 Apache-2.0 许可证，位于库包之外。

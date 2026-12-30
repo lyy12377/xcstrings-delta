@@ -4,7 +4,7 @@
 
 ## 在外部项目使用
 
-0.2.0 的模块名为 `lyy12377/xcstrings_delta`。本地验证不依赖注册表。先准备一个空目录，将仓库克隆到其中，再建立同级的 `consumer/`。目录结构如下。
+模块名为 `lyy12377/xcstrings_delta`。以下依赖版本对应仓库 `moon.mod` 的候选 `0.3.0`。本地验证不依赖注册表。先准备一个空目录，将仓库克隆到其中，再建立同级的 `consumer/`。目录结构如下。
 
 ```text
 demo/
@@ -19,9 +19,9 @@ demo/
 
 ```text
 name = "demo/consumer"
-version = "0.2.0"
+version = "0.1.0"
 import {
-  "lyy12377/xcstrings_delta@0.2.0",
+  "lyy12377/xcstrings_delta@0.3.0",
 }
 ```
 
@@ -43,7 +43,7 @@ moon run .
 moon run . --target js
 ```
 
-示例应依次打印阻断数 0 和 1。正式版本发布后，在工作区以外的新模块中可使用 `moon add lyy12377/xcstrings_delta@0.2.0` 安装，包导入方式相同。
+示例应依次打印阻断数 0 和 1，并打印 `coverage-loss: 1`。在线安装需要先确认对应版本已由作者发布。
 
 ## 调用约定
 
@@ -140,3 +140,23 @@ MoonBit 字段采用下划线命名，JSON 使用下表的字段名。
 | review_state | warning | 目标状态缺失或不为 translated |
 
 报告不写入文件路径和译文正文。键名可能就是原文，公开日志前仍应检查数据是否适合披露。
+
+## 增强分析与 JSON v2
+
+```moonbit
+fn coverage_gate(base : String, head : String) -> Bool raise @delta.InputError {
+  let report = @delta.analyze_diff(
+    base, head, { locales: ["zh-Hans"] }, fail_on_coverage_loss=true,
+  )
+  println(report.render_json())
+  report.blocks()
+}
+```
+
+- `analyze(text, options)` 提供当前参数检查状态，`analyze_diff(base, head, options)` 逐身份比较。两者的 `report` 为原始结构。旧函数、`Options`、JSON v1 和默认文本接口继续可用。
+- `analyze_one_sided(text, options, deleted=...)` 处理资源新增和移除。`aggregate_analysis` 汇总 `CatalogAnalysis`，按文件输出完整报告。聚合要求策略及语言列表一致。
+- 检查身份由逻辑资源、键、精确语言、分支片段数组与 `argument_signature` 组成。Git 重命名使用 Base 路径标识同一资源。不同资源的同键不合并。
+- `coverage.base` 和 `coverage.head` 分别给出 `checkedPass`、`checkedFail`、`unverified`、`outOfScope`。分母 `applicable` 为前三者之和，单侧 check 的 Base 为 null。旧 `partial` 仍表示任一侧存在 skip，包括未知结构等非叶子项。
+- 当两侧都有活跃叶子，已执行转未验证为 `lost`，反向为 `gained`。持续状态为 `still_checked` 或 `still_unverified`。新增叶子为 `added` 或 `new_unverified`。移除或排除为 `removed` 或 `excluded`。check 只给 `current`。多个参数错误仍对应一条检查记录。
+- 每条 `coverage.checks` 记录包含双侧状态、位置、显式源依据、可用签名、未验证原因。位置是结构路径。签名以参数编号排序。项目根级提供汇总，明细在各 `catalogs[].report`。单文件 `resource` 为 null。
+- `decision` 给出 `legacyBlockingErrors`、`coverageBlocking`、`blocking`、`exitCode` 和 `coverageReasons`。普通策略只统计旧错误，显式严格策略增加每条 `lost`。非法输入继续抛出 `InputError`。

@@ -3,3 +3,4 @@ target/
 .mooncakes/
 .DS_Store
 *.zip
+/web/node_modules/
