@@ -1,83 +1,81 @@
 # XCStrings Delta
 
+English | [简体中文](README_zh.md)
+
 [![CI](https://github.com/lyy12377/xcstrings-delta/actions/workflows/ci.yml/badge.svg)](https://github.com/lyy12377/xcstrings-delta/actions/workflows/ci.yml)
-· [API 文档](https://github.com/lyy12377/xcstrings-delta/blob/main/docs/API.md)
-· [使用示例](https://github.com/lyy12377/xcstrings-delta/blob/main/examples/basic/main.mbt)
-· [回归测试](https://github.com/lyy12377/xcstrings-delta/blob/main/docs/VALIDATION.md)
-· [更新日志](https://github.com/lyy12377/xcstrings-delta/blob/main/CHANGELOG.md)
-· [MIT License](https://github.com/lyy12377/xcstrings-delta/blob/main/LICENSE)
+· [API Reference](docs/API.md)
+· [Git & Project Mode](docs/GIT.md)
+· [Format Specifiers](docs/FORMAT_PARSER.md)
+· [Validation Notes](docs/VALIDATION.md)
+· [Changelog](CHANGELOG.md)
+· [MIT License](LICENSE)
 
-A MoonBit library and read-only CLI for detecting new translation gaps and argument mismatches in Xcode string catalogs.
+Static delta validator and CI gate for Xcode String Catalogs (`.xcstrings`) — detecting newly introduced translation gaps, format argument mismatches, and silent validation coverage regressions without requiring Xcode.
 
-XCStrings Delta 为维护 Xcode String Catalog 的开发者和审查者检查新增翻译错误，也可阻断原本能比较的格式参数变得无法验证。
+Available in three forms backed by the same MoonBit analysis core:
 
-项目提供两种检查方式：
+- **MoonBit Core Library (`lyy12377/xcstrings_delta`)**: Pure in-memory analyzer depending only on `moonbitlang/core`, with no filesystem or Node.js runtime requirement.
+- **Read-Only JS CLI**: Cross-platform CLI (macOS, Linux, Windows) supporting single files, directory scans, and read-only Git diffs.
+- **Local Review Studio**: Zero-dependency browser UI for interactive inspection, in-memory edits, and JSON/Markdown report export.
 
-- `check`：检查单个 `.xcstrings` 文件或整个项目目录。
-- `diff`：比较两个文件、两次提交或暂存区，找出本次修改引入的新问题。
+## Why XCStrings Delta?
 
-在日常开发和 CI 流程中，可以通过 `diff` 阻止包含新增翻译错误的代码合并，同时保留历史问题的检查结果，方便维护者逐步修复。
+Introducing localization checks into an established Apple codebase typically fails under two common approaches:
 
-## 为什么需要增量检查？
+| Approach | Failure Mode |
+| --- | --- |
+| **Full-catalog check** | Pre-existing findings block every PR until all historical localization debt is resolved. |
+| **Count-based diff** | Suffers from error masking: resolving two legacy gaps while introducing two new regressions leaves total errors unchanged (`3 → 3`) and passes CI. |
+| **Structural-identity delta** | Tracks each finding by `(key, locale, path, rule, argIndex)` and blocks only `introduced` errors while preserving visibility into legacy debt. |
 
-假设修改前后都有 3 项错误，仅比较错误总数，可能会认为这次修改没有引入任何问题。但实际上，旧问题可能已经修复，同时又出现了新的错误。
+Using the bundled fixtures (`fixtures/base.xcstrings` vs `fixtures/head.xcstrings`, target locale `zh-Hans`), both snapshots contain **3 total errors**, yet `diff` blocks because 2 errors are newly introduced:
 
-仓库中的示例展示了这种情况：
-
-| 字符串键 | 具体变化 | 检查结果 | 是否阻断 |
+| String Key | Change in Head | Status | Blocks CI |
 | --- | --- | --- | --- |
-| `files.count` | 第 1 个参数从 `%lld` 变为 `%@` | introduced | 是 |
-| `new.title` | 新增字符串缺少简体中文翻译记录 | introduced | 是 |
-| `old.gap` | 两个版本均缺少简体中文翻译记录 | existing | 否 |
-| `fixed.title` | 补齐了简体中文翻译记录 | resolved | 否 |
-| `retired.title` | 字符串键已删除，不再具备检查条件 | retired | 否 |
+| `files.count` | Argument `#1` changed from `%lld` to `%@` | `introduced` | Yes |
+| `new.title` | Added key without `zh-Hans` localization | `introduced` | Yes |
+| `old.gap` | Missing `zh-Hans` in both snapshots | `existing` | No |
+| `fixed.title` | Added `zh-Hans` localization | `resolved` | No |
+| `retired.title` | Key removed from catalog | `retired` (`key removed`) | No |
 
-虽然两个版本的错误总数相同，但新版引入了两项错误，因此应当阻止本次合并。
+## Core Capabilities
 
-## 快速开始
+- **Delta Diffing & Gating**
+  - Classifies every finding as `introduced`, `existing`, `resolved`, or `retired` (with explicit retirement reasons) in `diff` mode, or inventories all `current` findings in `check` mode.
+  - Emits deterministic text, JSON v1, JSON v2, and Markdown PR review summaries with strict exit codes.
+- **Git & Multi-Catalog Support**
+  - Diffs committed refs (`--base`, `--head`, `--merge-base`), staged changes (`--staged`), or recursively scans project directories (`check --project`).
+  - Reads immutable Git blobs directly via `git cat-file`, preserving issue history across Git-detected renames without touching the working tree.
+- **Format Validation & Coverage Guarantees**
+  - Parses String Catalog `1.0` and `1.1` across direct strings, `plural`, `device`, and `substitution` branches; excludes `shouldTranslate: false` and `extractionState: "stale"`.
+  - Validates positional reordering (`%2$lld`, `%1$@`), escaped `%%`, and static/dynamic width and precision; records explicit `skips` rather than guessing on unsupported syntax.
+  - Supports `--fail-on coverage-loss` to block when a previously verified format string degrades to `unverified` (silent coverage loss).
+  - Provides CLDR 46 cardinal plural completeness checks (`en`, `zh-Hans`, `ja`, `ru`, `pl`, `ar`), single-level static named substitution diagnostics, and opt-in `--source-policy key-candidate` in `json-v2` and `markdown`.
+- **Multi-Form Delivery**
+  - Embed as a pure MoonBit package, execute as a Node.js CLI in CI, or inspect diffs interactively in local Review Studio.
 
-### 1. 环境准备
+## Quick Start
 
-安装以下工具：
+### CLI (Minimal Delta Diff)
 
-- [MoonBit](https://www.moonbitlang.com/download/)，用 `moon version --all` 确认 **moonc ≥ 1.0.0-rc3**
-- [Node.js](https://nodejs.org/) 24
-- Git
-
-项目的核心库仅依赖 MoonBit 标准库。CLI 使用 JavaScript 后端读取本地 UTF-8 文件，可以在 Windows 和 Linux 上运行，无需安装 Xcode。
-
-### 2. 获取源码并构建
+Build the JS CLI once from the repository root and assign the artifact path to `DELTA_CLI`:
 
 ```bash
-git clone https://github.com/lyy12377/xcstrings-delta.git
-cd xcstrings-delta
-moon run examples/basic
 moon build --target js
+DELTA_CLI=_build/js/debug/build/cmd/main/main.js
 ```
 
-以下命令均在项目根目录下执行。
-
-库示例依次打印 `blocking=0`、`blocking=1` 和 `coverage-loss: 1`，示例进程退出 `0`。从仓库运行 CLI 或通过 MoonBit 工作区接入本地包。网上可用版本以作者发布后的 Mooncakes 页面为准。
-
-### 3. 运行示例
-
-先将新版文件与自身进行比较：
+Run a no-change diff first (3 `existing` errors, `blocking=0`, exit code `0`):
 
 ```bash
-moon run cmd/main --target js -- diff fixtures/head.xcstrings fixtures/head.xcstrings --locale zh-Hans
+node "$DELTA_CLI" diff fixtures/head.xcstrings fixtures/head.xcstrings --locale zh-Hans
 ```
 
-由于没有引入新的错误，已有的 3 项错误仍会出现在报告中，但不会阻断检查，进程退出码为 `0`。
-
-接下来，比较旧版和新版文件：
+Now compare `base` against `head` (3 current errors, `blocking=2`, exit code `1`):
 
 ```bash
-moon run cmd/main --target js -- diff fixtures/base.xcstrings fixtures/head.xcstrings --locale zh-Hans
+node "$DELTA_CLI" diff fixtures/base.xcstrings fixtures/head.xcstrings --locale zh-Hans
 ```
-
-此时可以检测到新增错误，预期退出码为 `1`。
-
-输出如下：
 
 ```text
 diff  current errors=3  blocking=2
@@ -89,208 +87,283 @@ existing error "zh-Hans" "old.gap" [] missing_locale  No direct localization
 retired error "zh-Hans" "retired.title" [] missing_locale  No direct localization (key removed)
 ```
 
-### 4. 检查没有参数错误的覆盖退化
+### MoonBit Library
 
-新样例把正确的 `%lld 个文件` 改成当前解析器不支持的 `%.2Q 个文件`。两条命令均返回参数错误 `0`、覆盖退化 `1`。
+Run the bundled executable example directly:
 
 ```bash
-moon run cmd/main --target js -- diff fixtures/coverage/base.xcstrings fixtures/coverage/head.xcstrings --locale zh-Hans --format json-v2
-moon run cmd/main --target js -- diff fixtures/coverage/base.xcstrings fixtures/coverage/head.xcstrings --locale zh-Hans --format json-v2 --fail-on coverage-loss
+moon run examples/basic
 ```
 
-第一条退出 `0`，`decision.coverageBlocking` 为 `0`。第二条退出 `1`，`decision.coverageBlocking` 为 `1`，`decision.coverageReasons` 给出语言、键、结构路径及未验证原因。将 Head 改回 Base 的写法再比较时，`lost` 为 `0`。
+Or call the public root package (`@delta`) in memory:
 
-### 5. 打开本地 Studio
+```moonbit
+fn gate(base : String, head : String) -> Bool raise @delta.InputError {
+  let analysis = @delta.analyze_diff(
+    base,
+    head,
+    { locales: ["zh-Hans", "ko"] },
+    fail_on_coverage_loss=true,
+  )
+  println(analysis.render_text())
+  analysis.blocks()
+}
+```
+
+Use `@delta.check` / `@delta.diff` for the v1 `Report` API, or `@delta.analyze` / `@delta.analyze_diff` for v2 coverage, plural, substitution, and Markdown rendering. See [docs/API.md](docs/API.md).
+
+## Installation & Requirements
+
+### Prerequisites
+
+| Tool | Requirement | Notes |
+| --- | --- | --- |
+| [MoonBit](https://www.moonbitlang.com/download/) | `moonc >= 1.0.0-rc3` | Verify with `moon version --all` or `node scripts/check-toolchain.mjs` |
+| [Node.js](https://nodejs.org/) | `22.3+` | Required for the JS CLI (CI tests on Node.js 24) |
+| Git | Modern Git (`--no-lazy-fetch`) | Required only for Git `diff` modes |
+| Python | `3.9+` *(optional)* | For serving local Studio or running `scripts/consumer.py` |
+
+### MoonBit Library (`lyy12377/xcstrings_delta`)
+
+Module metadata in `moon.mod` declares `lyy12377/xcstrings_delta` at candidate version `0.3.0`. Declare the dependency in your `moon.mod` and import the root package in `moon.pkg`:
+
+```text
+// moon.mod
+import {
+  "lyy12377/xcstrings_delta@0.3.0",
+}
+```
+
+```text
+// moon.pkg
+import {
+  "lyy12377/xcstrings_delta" @delta,
+}
+```
+
+For local consumption before or independent of `mooncakes.io` publication, clone this repository alongside your module and initialize a MoonBit workspace:
+
+```bash
+moon work init xcstrings-delta your-app
+```
+
+Registry resolution via `mooncakes.io` applies once `0.3.0` is published by the maintainer. Full consumer setup and API contracts are documented in [docs/API.md](docs/API.md).
+
+### CLI
+
+```bash
+git clone https://github.com/lyy12377/xcstrings-delta.git
+cd xcstrings-delta
+moon build --target js
+DELTA_CLI=_build/js/debug/build/cmd/main/main.js
+```
+
+Commands can also be invoked without a separate build step via `moon run cmd/main --target js -- <args>`.
+
+### Local Review Studio
+
+Build the static bundle (compiles `web/core` with `moon build --target js --release`) and serve it on localhost:
 
 ```bash
 node web/build.mjs
 python -m http.server 8000 --bind 127.0.0.1 --directory _build/studio
 ```
 
-打开 [http://127.0.0.1:8000](http://127.0.0.1:8000)。默认展示错误数 `3 → 3` 和阻断数 `2`。切换到「零错误也可能失去检查」，勾选「阻断覆盖退化」，然后把 Head 编辑器中的 `%.2Q` 改回 `%lld` 并重新检查。「俄语缺少复数分支」可以用整数 1、2、5 对照 `one`、`few`、`many`。页面只在内存读取用户文件，可导出 JSON 或 Markdown。Studio 的 MoonBit JS 构建与 CLI 共用分析和门禁。
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
-## 命令行使用方式
+## Workflow Examples
 
-### 基本语法
+All CLI examples below assume `DELTA_CLI=_build/js/debug/build/cmd/main/main.js`.
+
+### 1. Git PR & Pre-Commit Gate
+
+Validate only `.xcstrings` files modified since diverging from `origin/main`, formatted as a Markdown PR review summary (ensure CI fetches the base ref history):
+
+```bash
+node "$DELTA_CLI" diff \
+  --base origin/main --merge-base \
+  --locale zh-Hans --locale ja \
+  --format markdown
+```
+
+Validate staged index changes before committing (subsequent unstaged edits do not affect `--staged`):
+
+```bash
+node "$DELTA_CLI" diff --staged --locale zh-Hans --format json
+```
+
+Modified and renamed catalogs are diffed independently (Git rename detection preserves issue history); added/copied catalogs mark findings as `introduced`; deleted catalogs mark findings as `retired` (`catalog removed`). See [docs/GIT.md](docs/GIT.md) for the project JSON schema.
+
+### 2. Blocking Silent Coverage Loss (`--fail-on coverage-loss`)
+
+In `fixtures/coverage/`, a translator changes `"%lld 个文件"` to `"%.2Q 个文件"`. Because `%Q` is outside the supported specifier grammar, argument verification is skipped rather than guessed.
+
+Default `diff` reports `0` errors and exits `0`:
+
+```bash
+node "$DELTA_CLI" diff \
+  fixtures/coverage/base.xcstrings fixtures/coverage/head.xcstrings \
+  --locale zh-Hans
+```
 
 ```text
-check FILE     --locale TAG [--locale TAG ...] [--format text|json|json-v2|markdown]
-diff BASE HEAD --locale TAG [--locale TAG ...] [--format text|json|json-v2|markdown] [--fail-on coverage-loss]
+diff  current errors=0  blocking=0
+  "zh-Hans"  errors=0  blocking=0
+Partial coverage: 1 skipped checks
+skip head "zh-Hans" "files.count" [] target: unsupported: unknown conversion
 ```
 
-参数说明：
-
-- `FILE`：需要检查的资源文件。
-- `BASE`：作为比较基准的旧版文件。
-- `HEAD`：需要检查的新版文件。
-- `--locale`：指定目标语言，支持同时检查多种语言。
-- `--format` 默认为 `text`。`json` 保留 v1 契约。`json-v2` 提供逐项覆盖记录和独立门禁结果。
-- `--fail-on coverage-loss` 适用于文件和 Git diff 的 text、JSON v2 或 Markdown 输出。和 check 或 JSON v1 组合返回退出码 2。
-- `--source-policy key-candidate` 在 JSON v2 和 Markdown 中单列可能作为源文案的参数化键。正式覆盖和门禁沿用显式源。
-
-使用时需要注意：
-
-- 至少指定一种目标语言，语言标识区分大小写，按完整名称匹配，重复项会自动去除。
-- 不要将资源文件的源语言作为目标语言。
-- 使用 `diff` 时，两个文件必须具有相同的源语言。
-- 文件路径包含空格时，需要使用引号。
-
-### 按项目检查
-
-下面三条命令分别检查当前目录、分支从共同祖先以来的变更、下一次提交将包含的变更。
+Enabling `--fail-on coverage-loss` catches the `checked_pass → unverified` transition and exits `1`:
 
 ```bash
-node _build/js/debug/build/cmd/main/main.js check --project . --locale zh-Hans
-node _build/js/debug/build/cmd/main/main.js diff --base origin/main --merge-base --locale zh-Hans
-node _build/js/debug/build/cmd/main/main.js diff --staged --locale zh-Hans --format json
+node "$DELTA_CLI" diff \
+  fixtures/coverage/base.xcstrings fixtures/coverage/head.xcstrings \
+  --locale zh-Hans --fail-on coverage-loss
 ```
 
-`diff --base REF` 默认直接和 HEAD 比，也可用 `--head REF` 指定另一端。Git 模式支持 `--repo DIR`，只读提交或索引中的内容。暂存后再编辑文件不会影响 `--staged` 的结果。CI 需要提前取到比较用的提交。
-
-每个资源独立比较，Git 识别出的重命名沿用原文件的问题历史。项目 JSON 在 `catalogs` 中保留每份完整报告，汇总结果见 `summary.blockingErrors`。详见[项目检查和报告](docs/GIT.md)。
-
-### 使用示例
-
-查看帮助：
-
-```bash
-node _build/js/debug/build/cmd/main/main.js --help
+```text
+diff  current errors=0  blocking=0
+  "zh-Hans"  errors=0  blocking=0
+Partial coverage: 1 skipped checks
+skip head "zh-Hans" "files.count" [] target: unsupported: unknown conversion
+Gate  legacy errors=0  coverage loss=1  blocking=1
+lost "zh-Hans" "files.count" [] argument_signature: target: unsupported: unknown conversion
 ```
 
-检查简体中文翻译，并输出 JSON 报告：
+With `--format json-v2`, `decision.coverageBlocking` equals `1` and `decision.coverageReasons` enumerates each affected locale, key, branch path, and unverified reason.
 
-```bash
-node _build/js/debug/build/cmd/main/main.js check fixtures/head.xcstrings --locale zh-Hans --format json
+### 3. Interactive Review in Local Studio
+
+After starting Studio at [http://127.0.0.1:8000](http://127.0.0.1:8000), you can:
+
+- Inspect three built-in scenarios: equal error counts with new regressions, zero-error coverage loss, and Russian plural branch gaps (with CLDR integer examples `1`, `2`, `5` for `one` / `few` / `many`).
+- Load local `.xcstrings` files (read strictly in memory, no network requests), edit the Head JSON copy, toggle coverage-loss gating, and export JSON v2 or Markdown reports.
+
+## CLI Reference
+
+### Command Synopsis
+
+```text
+check FILE                                               --locale TAG [...] [options]
+check --project DIR                                      --locale TAG [...] [options]
+diff BASE HEAD                                           --locale TAG [...] [options]
+diff --base REF [--head REF] [--merge-base] [--repo DIR] --locale TAG [...] [options]
+diff --staged [--repo DIR]                               --locale TAG [...] [options]
+--help | -h
 ```
 
-同时检查多个目标语言：
+### Options
 
-```bash
-node _build/js/debug/build/cmd/main/main.js check fixtures/head.xcstrings --locale zh-HK --locale ko
-```
+| Group | Option | Default | Description |
+| --- | --- | --- | --- |
+| **Mode** | `--project DIR` | — | `check` only. Recursively scan `DIR` for `.xcstrings` files (skips `.git` and symlinks; rejects a symlink root). |
+| **Mode** | `--base REF` | — | `diff` only. Base Git commit or ref. |
+| **Mode** | `--head REF` | `HEAD` | `diff --base` only. Target Git commit or ref. |
+| **Mode** | `--merge-base` | off | `diff --base` only. Diff from `git merge-base <base> <head>` to `<head>`. |
+| **Mode** | `--staged` | off | `diff` only. Diff `HEAD` (or `EMPTY` before first commit) against `INDEX`. |
+| **Mode** | `--repo DIR` | `.` | Git `diff` only. Path to the Git repository. |
+| **Core** | `--locale TAG` | *(required)* | Target locale to check. Repeatable; case-sensitive exact match, deduplicated and sorted. Must not equal `sourceLanguage`. |
+| **Core** | `-h`, `--help` | — | Standalone only. Print usage and exit `0`. |
+| **Output & Gating** | `--format FMT` | `text` | Output format: `text`, `json` (v1), `json-v2`, or `markdown`. |
+| **Output & Gating** | `--fail-on coverage-loss` | off | `diff` with `text`, `json-v2`, or `markdown` only. Exit `1` on any `lost` argument check. |
+| **Output & Gating** | `--source-policy key-candidate` | off | `json-v2` or `markdown` only. Report parameterized keys lacking an explicit source record in `candidates` without affecting formal coverage or gating. |
 
-### 退出码
+**Constraints**: Positional file arguments, `--project`, `--base`, and `--staged` are mutually exclusive. Repeating any option other than `--locale` exits `2`. Both sides of `diff` must share the same `sourceLanguage` (`version` `1.0` and `1.1` may be mixed). Quote paths containing spaces.
 
-| 退出码 | 含义 |
+### Validation Rules
+
+| Rule / Category | Severity | Condition |
+| --- | --- | --- |
+| `missing_locale` | `error` | Active key has no direct localization record for the target locale. |
+| `argument_missing` / `argument_extra` / `argument_type` | `error` | Parsed format argument signature differs from the explicit source branch ([specifier table](docs/FORMAT_PARSER.md)). |
+| `empty_value` | `warning` | Target `stringUnit.value` is empty or whitespace-only. |
+| `review_state` | `warning` | `stringUnit.state` is absent or not `"translated"`. |
+| `skips` (`partial: true`) | `info` | Explicit record of unverified locations (missing explicit source, unmatched branch, blank text, unsupported format, unknown variation). |
+| Enhanced (`json-v2` / `markdown`) | `info` / `warning` | CLDR 46 cardinal plural categories, single-level static named substitution bindings, and opt-in `candidates` ([details](docs/API.md)). |
+
+### Exit Codes & Output Contract
+
+| Exit Code | Meaning |
 | --- | --- |
-| `0` | 没有需要阻断的错误，但可能仍存在警告、历史错误或跳过的检查项 |
-| `1` | `check` 检测到当前错误，`diff` 检测到新增错误，或严格 diff 检测到覆盖退化 |
-| `2` | 命令用法、Git、文件读取、编码、JSON 格式、资源结构或源语言错误 |
+| `0` | Pass — no blocking findings (warnings, `existing` errors, or `skips` may still be present). |
+| `1` | Block — `check` found current errors, `diff` found `introduced` errors, or `--fail-on coverage-loss` detected `lost` coverage. |
+| `2` | Invalid invocation or input error (bad flags, Git failure, I/O or UTF-8 decode error, malformed/duplicate JSON keys, unsupported schema, or mismatched `sourceLanguage`). |
 
-JSON 模式下，标准输出只包含一个报告对象。如果输入文件无法处理，标准输出为空，错误信息会写入标准错误。
+**Machine-readable stream contract**:
+- In `json` and `json-v2` modes, `stdout` emits exactly one JSON object on exit `0` or `1`, with `stderr` empty.
+- On exit `2`, `stdout` is strictly empty and the diagnostic message is written to `stderr`.
+- Translation values and file paths are omitted from single-file JSON reports; key names and relative project paths are included, so review sensitivity before publishing logs.
 
-在 CI 中，可以直接根据进程退出码判断检查是否通过，并保留 JSON 报告用于后续排查。如果需要确认检查覆盖范围，还应关注报告中的 `partial` 和 `skips` 字段。
+## Design Boundaries & Scope
 
-## 检查规则与支持范围
+### Non-Goals
 
-当前源码支持以下检查规则：
+- **Static structural analysis only**: Does not evaluate translation semantics, nor are results verified against macOS/Xcode or Foundation at runtime.
+- **No implicit fallback inference**: Does not infer OS runtime locale fallback chains; absence of a direct localization is reported explicitly, and unsupported syntax is recorded in `skips` rather than guessed.
+- **Read-only by design**: Does not infer renamed string keys, auto-translate, rewrite catalogs, or invoke `git checkout` / `git add`.
 
-| 检查范围 | 具体说明 |
-| --- | --- |
-| 文件格式 | 支持 String Catalog 1.0 和 1.1 版本，排除 `shouldTranslate=false` 和 `extractionState="stale"` 的条目 |
-| 翻译记录 | 对于每个有效字符串键，每种目标语言最多报告一次 `missing_locale`，不推断系统的语言回退行为 |
-| 语言变体 | 支持主字符串、复数、设备类型和命名替换等分支，包括嵌套结构。检查以目标语言中实际存在的分支为准 |
-| 格式化参数 | 检查对象、整数、浮点、字符、字符串及指针参数，支持位置编号、静态和动态宽度与精度。见[支持表](docs/FORMAT_PARSER.md) |
-| 翻译状态 | 空值或纯空白内容报告为 `empty_value`；缺少翻译状态或状态不是 `translated` 时报告为 `review_state`。两者均为警告 |
-| 跳过的检查项 | 源文案缺失、分支无法匹配、空值、复杂格式或未知变体会记录在 `skips` 中，不使用字符串键名代替源文案 |
-| 增强诊断 | JSON v2 和 Markdown 可检查已有复数节点的 CLDR 分类、命名替换的静态绑定，并报告显式启用的候选源。 |
+### Current Scope
 
-### 已知限制
+- **Catalog schema**: String Catalog `1.0` and `1.1`, branch nesting up to depth 32, Git command output buffer up to 128 MiB.
+- **CLDR 46 plural categories**: Exact locale tag lookup for `en`, `zh-Hans`, `ja`, `ru`, `pl`, and `ar`.
+- **Named substitutions**: Single-level static bindings (`argNum` + supported `formatSpecifier`); nested or ambiguous bindings remain `unverified`.
+- **Local Studio**: Per-file upload limit of 32 MiB; editor jump highlights a target JSON string literal only when it occurs uniquely in the Head document.
 
-XCStrings Delta 主要针对国际化资源的静态结构和格式进行检查，目前存在以下限制：
+## Development & Verification
 
-- 缺少直接翻译记录不一定意味着应用运行时会出现错误。
-- 不判断翻译内容在语义上是否准确。
-- 复数类别仅支持精确匹配的 `en`、`zh-Hans`、`ja`、`ru`、`pl`、`ar`。命名替换支持单层静态绑定，嵌套或不明确的绑定保留未验证。结论未在 macOS/Xcode 和 Foundation 运行时对照。
-- 不自动推断字符串键的重命名关系。
-- 不执行自动翻译、文件修复、签出或暂存操作。
-- Studio 的本地文件读取上限为每份 32 MiB。报告提供结构路径，编辑器可定位只出现一次的目标 JSON 字符串。
-
-## 在 MoonBit 项目中使用
-
-除了 CLI，也可以直接在其他 MoonBit 项目中调用核心库。
-
-运行以下命令查看独立示例：
+Core local verification commands:
 
 ```bash
-moon run examples/basic
+moon check --deny-warn
+moon test
+moon build --target js
+node scripts/smoke.mjs
 ```
 
-将项目根包导入为 `@delta` 后，可以直接传入内存中的资源文件文本，无需依赖文件系统。
+<details>
+<summary>Full local verification checklist (mirrors CI)</summary>
 
-```moonbit
-fn gate(base : String, head : String) -> Bool raise @delta.InputError {
-  let report = @delta.diff(base, head, { locales: ["zh-Hans", "ko"] })
-  println(@delta.render_text(report))
-  report.blocks()
-}
-```
-
-更多关于外部模块接入、错误处理及 JSON 报告字段的说明，请参考 [API 文档](https://github.com/lyy12377/xcstrings-delta/blob/main/docs/API.md)。
-
-项目中的 CLI 和运行示例均通过公开的根包接口实现。
-
-## 开发与测试
-
-运行以下命令进行代码检查、构建及测试：
+Run the complete matrix executed in [.github/workflows/ci.yml](.github/workflows/ci.yml):
 
 ```bash
+moon version --all
+node scripts/check-toolchain.mjs
 moon check --deny-warn
 moon build
 moon test
 moon check --target js --deny-warn
 moon build --target js
 moon test --target js
+moon run examples/basic
+moon run examples/basic --target js
 node scripts/smoke.mjs
 node scripts/git-integration.mjs
-node scripts/check-toolchain.mjs
 node scripts/coverage-integration.mjs
-moon run examples/basic
 node web/build.mjs
 npm ci --prefix web --ignore-scripts
 npm --prefix web test
+moon fmt
+moon info
+git diff --exit-code
 moon package --list
 python scripts/consumer.py
 ```
 
-项目通过 [GitHub Actions](https://github.com/lyy12377/xcstrings-delta/blob/main/.github/workflows/ci.yml) 在 Ubuntu 和 Windows 环境中执行自动化检查，包括：
+- **External regression suite** (downloads pinned public `.xcstrings` snapshots from CotEditor and Pearcleaner, verifies results, and removes temporary files):
+  ```bash
+  node scripts/regression.mjs
+  ```
+- **Browser tests**: Default to installed Chrome; set `DELTA_BROWSER=msedge` to use Microsoft Edge.
+- Acceptance tracking and regression logs are maintained in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) and [docs/VALIDATION.md](docs/VALIDATION.md).
 
-- 离线样本检查；
-- 两种后端的构建与测试；
-- 独立运行示例；
-- 代码格式、公开接口及打包清单检查。
+</details>
 
-如需使用真实开源项目中的国际化资源进行回归测试，可以额外运行：
+## References & Licenses
 
-```bash
-node scripts/regression.mjs
-```
-
-该脚本会联网下载指定版本的公开资源文件，核对检查结果，并在测试结束后清理临时文件。
-
-浏览器测试默认使用已安装的 Chrome。使用 Edge 时设置环境变量 `DELTA_BROWSER=msedge`。打包和启动静态服务需要 Python 3.9 或以上版本。验收对照和历史回归见 [验收索引](docs/ACCEPTANCE.md) 与 [验证记录](docs/VALIDATION.md)。
-
-## 来源与贡献
-
-本项目采用独立设计与实现的方式开发。核心检查逻辑、格式化参数解析以及 CLI 控制流程均使用 MoonBit 实现，Node.js 适配层仅负责系统交互，测试脚本负责执行命令和验证结果。
-
-仓库中的原始离线测试样本由本项目提供。
-
-欢迎提交 Issue，反馈实际使用中遇到的问题。建议提供能够复现问题的最小样本，避免上传未公开的完整翻译资源文件。
-
-## 参考资料与许可证
-
-项目实现过程中参考了以下技术文档：
-
-- [Apple：Xcode String Catalog](https://developer.apple.com/documentation/xcode/localizing-and-varying-text-with-a-string-catalog)
-- [Apple：String Format Specifiers](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Strings/Articles/formatSpecifiers.html)
-
-CotEditor 和 Pearcleaner 的公开资源文件仅用于外部回归测试，仓库中只保留对应版本链接和预期检查结果。
-
-本项目采用 [MIT License](https://github.com/lyy12377/xcstrings-delta/blob/main/LICENSE)。
-
-项目依赖的 [MoonBit 标准库](https://github.com/moonbitlang/core) 采用 Apache-2.0 许可证。
-
-Studio 使用原生 HTML、CSS 和 JavaScript，无第三方前端资产。浏览器自动化的开发依赖 [Playwright Core](https://github.com/microsoft/playwright/blob/main/LICENSE) 采用 Apache-2.0 许可证，位于库包之外。
-
-复数示例表来自 [Unicode CLDR 46](https://github.com/unicode-org/cldr/blob/release-46/common/supplemental/plurals.xml)。随源码和归档附带 [Unicode-3.0 许可](docs/UNICODE-LICENSE.txt)。
+- Specifications referenced: [Apple Xcode String Catalog](https://developer.apple.com/documentation/xcode/localizing-and-varying-text-with-a-string-catalog) and [Apple String Format Specifiers](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Strings/Articles/formatSpecifiers.html).
+- Public `.xcstrings` files from CotEditor and Pearcleaner are fetched only by pinned URLs in `scripts/regression.mjs` and are not vendored in this repository.
+- **XCStrings Delta**: [MIT License](LICENSE).
+- **Third-party dependencies & data**:
+  - [MoonBit Core](https://github.com/moonbitlang/core): Apache-2.0.
+  - [Playwright Core](https://github.com/microsoft/playwright/blob/main/LICENSE) (dev-only for `web/` browser tests, excluded from the MoonBit package): Apache-2.0.
+  - Plural category examples generated from [Unicode CLDR 46](https://github.com/unicode-org/cldr/blob/release-46/common/supplemental/plurals.xml): Unicode-3.0 ([docs/UNICODE-LICENSE.txt](docs/UNICODE-LICENSE.txt)).
